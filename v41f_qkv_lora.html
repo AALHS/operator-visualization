@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v41f_qkv_lora｜算子可视化（Part 1–2）</title>
+<style>
+:root{
+  --bg:#070b14;
+  --bg2:#0b1120;
+  --panel:rgba(15,23,42,.88);
+  --panel2:rgba(9,14,27,.9);
+  --line:rgba(148,163,184,.16);
+  --line2:rgba(148,163,184,.28);
+  --text:#e6edf7;
+  --muted:#94a3b8;
+  --faint:#64748b;
+  --cyan:#38bdf8;
+  --blue:#60a5fa;
+  --violet:#a78bfa;
+  --green:#34d399;
+  --amber:#fbbf24;
+  --red:#f87171;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  color:var(--text);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.7;
+  background:
+    radial-gradient(1100px 560px at 8% -12%, rgba(56,189,248,.13), transparent 62%),
+    radial-gradient(900px 520px at 92% -8%, rgba(167,139,250,.13), transparent 60%),
+    radial-gradient(900px 600px at 50% 110%, rgba(52,211,153,.06), transparent 60%),
+    var(--bg);
+}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+code,.mono{font-family:var(--mono)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+
+/* hero */
+.hero{padding:64px 0 30px;border-bottom:1px solid var(--line)}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:var(--cyan);text-transform:uppercase}
+h1{font-size:clamp(42px,6.5vw,76px);line-height:1.02;letter-spacing:-.045em;margin:18px 0 14px;font-weight:800}
+h1 .mono{font-weight:650}
+.subtitle{font-size:clamp(16px,2.2vw,20px);color:#c7d2e4;max-width:980px;margin:0 0 24px}
+.subtitle strong{color:#fff;font-weight:650}
+.badges{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 28px}
+.badge{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid var(--line2);
+  border-radius:999px;background:rgba(15,23,42,.72);color:#cbd5e1;font-size:12.5px;font-family:var(--mono);
+  white-space:nowrap;
+}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.hero-meta{display:grid;gap:7px;max-width:1000px}
+.hero-meta div{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.hero-meta span{flex:0 0 130px;color:var(--faint)}
+.hero-meta code{color:#b8c7dd;font-size:12px;word-break:break-all}
+
+/* nav */
+.topnav{
+  position:sticky;top:0;z-index:50;background:rgba(7,11,20,.8);
+  border-bottom:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.topnav .wrap{display:flex;align-items:center;gap:22px;height:52px;overflow-x:auto}
+.nav-title{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.topnav a{color:#cbd5e1;font-size:13px;white-space:nowrap}
+.topnav a:hover{color:#fff;text-decoration:none}
+.nav-progress{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--faint);white-space:nowrap}
+
+/* sections */
+main{padding:8px 0 40px}
+.section{padding:52px 0 18px}
+.section + .section{border-top:1px solid var(--line);margin-top:26px}
+.section-head{display:flex;gap:18px;align-items:flex-start;margin-bottom:14px}
+.section-num{
+  font-family:var(--mono);font-size:46px;line-height:1;font-weight:700;
+  background:linear-gradient(180deg,var(--cyan),rgba(56,189,248,.25));
+  -webkit-background-clip:text;background-clip:text;color:transparent;min-width:72px;
+}
+.section-head h2{font-size:clamp(26px,3.4vw,38px);line-height:1.2;margin:0 0 4px;letter-spacing:-.02em}
+.section-head .s-sub{font-family:var(--mono);color:var(--faint);font-size:12px;letter-spacing:.06em}
+.lead{font-size:16.5px;color:#c9d5e6;max-width:1040px;margin:0 0 24px}
+h3{font-size:19px;margin:34px 0 12px;letter-spacing:-.01em}
+h3 .idx{font-family:var(--mono);font-size:12px;color:var(--cyan);margin-right:9px;font-weight:500}
+h4{font-size:14px;margin:0 0 8px;color:#dbe7f8}
+p{margin:0 0 12px}
+.muted{color:var(--muted)}
+.small{font-size:12.5px;color:var(--muted)}
+.tiny{font-size:11.5px;color:var(--faint)}
+.mono-small{font-family:var(--mono);font-size:12px;color:#a9bbd3}
+
+/* cards */
+.card{
+  background:linear-gradient(180deg,rgba(17,24,39,.92),rgba(8,13,25,.92));
+  border:1px solid var(--line);border-radius:18px;padding:20px 20px 18px;
+  box-shadow:0 16px 40px rgba(0,0,0,.18);
+}
+.card h4{color:#e2eaf7}
+.card p:last-child{margin-bottom:0}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.grid-2 > *, .grid-3 > *, .grid-4 > *{min-width:0}
+
+/* formula */
+.formula{
+  font-family:var(--mono);font-size:13px;line-height:1.85;color:#dbe7f8;
+  background:rgba(2,6,14,.55);border:1px solid rgba(56,189,248,.16);border-left:3px solid rgba(56,189,248,.65);
+  border-radius:10px;padding:13px 14px;margin:10px 0 0;overflow-x:auto;
+}
+.formula .dim{color:var(--muted)}
+.formula .hl{color:var(--cyan)}
+.formula .note{color:var(--faint);font-size:11.5px}
+.eq-card{padding:18px 18px 16px}
+.eq-title{display:flex;align-items:center;gap:8px;color:#e6edf7;font-weight:650;font-size:14px}
+.step{
+  display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;
+  background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.3);color:var(--cyan);
+  font-family:var(--mono);font-size:12px;
+}
+.formula-flow{padding:20px}
+.ff-row{display:flex;align-items:stretch;gap:14px}
+.ff-input{
+  flex:0 0 230px;display:flex;flex-direction:column;justify-content:center;gap:6px;
+  padding:14px;border:1px solid var(--line);border-radius:12px;background:rgba(2,6,14,.35);
+}
+.ff-input span{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.ff-input code{font-size:12.5px;color:#cbd5e1}
+.ff-arrow{display:grid;place-items:center;min-width:30px;color:var(--cyan);font-family:var(--mono);font-size:20px}
+.ff-node{flex:1;min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:rgba(2,6,14,.28)}
+.ff-split{margin:2px 0 0}
+.split-svg{display:block;width:100%;height:auto}
+.split-svg .line{fill:none;stroke:#64748b;stroke-width:1.4}
+.split-svg .split-caption{fill:var(--muted);font-size:11px;font-family:var(--mono)}
+.branch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.branch-card{padding:16px;border:1px solid var(--line);border-radius:14px;background:rgba(2,6,14,.28)}
+.branch-card .formula{margin-top:8px}
+.branch-step{display:grid;place-items:center;height:30px;color:var(--cyan);font-family:var(--mono);font-size:18px}
+
+/* tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
+table.data-table{width:100%;border-collapse:collapse;min-width:820px;font-size:13.5px}
+table.data-table th{
+  text-align:left;font-weight:600;color:#a9bbd3;background:rgba(15,23,42,.92);
+  padding:11px 13px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+table.data-table td{padding:10px 13px;border-bottom:1px solid rgba(148,163,184,.08);vertical-align:top;color:#cbd5e1}
+table.data-table tr:last-child td{border-bottom:0}
+table.data-table tbody tr:hover{background:rgba(56,189,248,.035)}
+table.data-table td:first-child{color:#e2eaf7}
+table.data-table code{font-size:12px;color:#b9c9de}
+.tag{
+  display:inline-block;padding:2px 7px;border-radius:6px;font-size:11px;font-family:var(--mono);
+  border:1px solid var(--line2);color:#b8c7dd;background:rgba(15,23,42,.7);white-space:nowrap;
+}
+.tag.in{color:#7dd3fc;border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.08)}
+.tag.out{color:#86efac;border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
+.tag.int{color:#c4b5fd;border-color:rgba(167,139,250,.35);background:rgba(167,139,250,.08)}
+.tag.warn{color:#fcd34d;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+.tag.no{color:#fca5a5;border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.08)}
+.tag.yes{color:#86efac;border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
+
+/* config grid */
+.config-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.config-item{
+  padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(2,6,14,.35);
+  display:flex;flex-direction:column;gap:3px;min-width:0;
+}
+.config-item span{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.config-item b{font-family:var(--mono);font-size:13px;color:#dbe7f8;font-weight:600;word-break:break-word}
+
+/* layer cards */
+.layer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.layer-card{padding:16px;border:1px solid var(--line);border-radius:16px;background:rgba(2,6,14,.34)}
+.layer-card.purple{border-color:rgba(167,139,250,.3);background:rgba(167,139,250,.06)}
+.layer-card.green{border-color:rgba(52,211,153,.25);background:rgba(52,211,153,.05)}
+.layer-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:6px}
+.layer-head span{font-size:13px;color:var(--muted)}
+.layer-head b{font-family:var(--mono);font-size:20px;color:#fff}
+.layer-card .layers-row{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.layer-card .small{margin-top:8px}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:center}
+.calc-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.calc label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-family:var(--mono)}
+.calc input{
+  width:125px;background:rgba(2,6,14,.65);border:1px solid var(--line2);border-radius:10px;
+  color:#e6edf7;padding:9px 11px;font-family:var(--mono);font-size:14px;outline:none;
+}
+.calc input:focus{border-color:rgba(56,189,248,.7);box-shadow:0 0 0 3px rgba(56,189,248,.1)}
+.calc-output{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(2,6,14,.35)}
+.metric span{display:block;font-family:var(--mono);font-size:11px;color:var(--faint)}
+.metric b{font-family:var(--mono);font-size:20px;color:#fff}
+.calc-detail{
+  grid-column:1 / -1;font-family:var(--mono);font-size:12.5px;color:#b8c7dd;
+  background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.18);border-radius:10px;padding:11px 13px;
+}
+
+/* callouts */
+.callout{
+  margin:18px 0 0;padding:16px 18px;border-radius:14px;border:1px solid var(--line);
+  background:rgba(2,6,14,.36);
+}
+.callout.warn{border-color:rgba(251,191,36,.45);background:linear-gradient(180deg,rgba(251,191,36,.09),rgba(251,191,36,.035))}
+.callout.info{border-color:rgba(56,189,248,.35);background:linear-gradient(180deg,rgba(56,189,248,.08),rgba(56,189,248,.025))}
+.callout-title{display:flex;gap:9px;align-items:center;font-weight:650;color:#fde68a;margin-bottom:6px}
+.callout.info .callout-title{color:#bae6fd}
+.callout ul{margin:8px 0 0;padding-left:20px;color:#cbd5e1}
+.callout li{margin:4px 0}
+.callout code{font-size:12px;color:#e2eaf7}
+
+/* core diagram */
+.core-diagram{
+  display:flex;gap:18px;align-items:stretch;flex-wrap:wrap;margin:6px 0 18px;
+}
+.core-box{
+  flex:1 1 420px;border:1px solid var(--line2);border-radius:18px;padding:18px;
+  background:radial-gradient(500px 160px at 20% 0%,rgba(56,189,248,.08),transparent 70%),rgba(2,6,14,.42);
+}
+.core-name{font-family:var(--mono);font-size:13px;color:var(--cyan);margin-bottom:12px}
+.core-parts{display:flex;gap:12px}
+.part{
+  flex:1;border-radius:13px;padding:14px 12px;text-align:center;border:1px solid;
+  display:flex;flex-direction:column;gap:4px;
+}
+.part.cube{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.35);color:#bae6fd}
+.part.vec{background:rgba(167,139,250,.08);border-color:rgba(167,139,250,.35);color:#ddd6fe}
+.part b{font-family:var(--mono);font-size:18px}
+.part small{font-family:var(--mono);font-size:10.5px;opacity:.72}
+.core-note{margin-top:12px;font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+.core-facts{display:grid;grid-template-columns:repeat(2,minmax(110px,1fr));gap:10px;flex:0 1 360px}
+.core-facts div{border:1px solid var(--line);border-radius:13px;padding:12px;background:rgba(2,6,14,.35)}
+.core-facts b{display:block;font-family:var(--mono);font-size:19px;color:#fff}
+.core-facts span{font-family:var(--mono);font-size:11px;color:var(--faint)}
+
+/* responsibilities */
+.resp{margin-top:4px}
+.resp td{text-align:center}
+.resp td:first-child{text-align:left}
+.resp .why{text-align:left;color:var(--muted);font-size:12.5px}
+
+/* svg */
+.flow-wrap{border:1px solid var(--line);border-radius:18px;background:rgba(2,6,14,.4);padding:14px;overflow-x:auto}
+.flow-svg{width:100%;min-width:980px;height:auto;display:block}
+.flow-svg .box-aic{fill:#0c2238;stroke:#38bdf8;stroke-width:1.4}
+.flow-svg .box-aiv{fill:#221a45;stroke:#a78bfa;stroke-width:1.4}
+.flow-svg .box-mem{fill:#0e2e28;stroke:#34d399;stroke-width:1.4}
+.flow-svg .node-title{fill:#e2eaf7;font-size:14px;font-weight:700;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.flow-svg .node-sub{fill:#9fb0c7;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.flow-svg .node-tiny{fill:#7c8da5;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.flow-svg .edge{fill:none;stroke:#7c8da5;stroke-width:1.5}
+.flow-svg .edge-label{fill:#8fa3bc;font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.flow-svg .phase-label{fill:#64748b;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;letter-spacing:.04em}
+.flow-svg .lane-label{fill:#64748b;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.flow-svg .sync{stroke:#34d399;stroke-width:1.3;stroke-dasharray:4 4}
+.flow-svg .split{fill:#0f172a;stroke:#64748b;stroke-width:1.2}
+.flow-svg .chip-aic{fill:rgba(56,189,248,.14);stroke:rgba(56,189,248,.55)}
+.flow-svg .chip-aiv{fill:rgba(167,139,250,.14);stroke:rgba(167,139,250,.55)}
+.flow-svg .chip-text{font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.flow-svg .chip-aic + .chip-text, .flow-svg text.chip-t-aic{fill:#7dd3fc}
+.flow-svg text.chip-t-aiv{fill:#c4b5fd}
+.flow-svg .code-ref{fill:#fbbf24;font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.flow-svg .load-ref{fill:#6ee7b7;font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.flow-svg .io-title{fill:#86efac;font-size:12px;font-weight:700;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.flow-svg .io-sub{fill:#9fb0c7;font-size:10.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.flow-svg .box-io{fill:#0e2e28;stroke:#34d399;stroke-width:1.4}
+.flow-svg .legend-text{fill:#94a3b8;font-size:11px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+
+/* algo lists */
+.algo{margin:0;padding-left:0;list-style:none;counter-reset:step}
+.algo li{position:relative;padding:0 0 11px 38px;color:#cbd5e1;counter-increment:step}
+.algo li::before{
+  content:counter(step);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:8px;
+  display:grid;place-items:center;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.3);
+  color:#c4b5fd;font-family:var(--mono);font-size:11.5px;font-weight:600;
+}
+.algo li:last-child{padding-bottom:0}
+.algo b{color:#e6edf7}
+.algo code{color:#c4b5fd;font-size:12px}
+
+/* code */
+pre.code{
+  margin:12px 0 0;padding:16px 17px;border:1px solid var(--line);border-radius:14px;
+  background:linear-gradient(180deg,rgba(2,6,14,.92),rgba(2,6,14,.78));
+  color:#cbd5e1;font-family:var(--mono);font-size:12.5px;line-height:1.7;overflow-x:auto;
+  tab-size:2;
+}
+pre.code .c{color:#64748b}
+pre.code .k{color:#7dd3fc}
+pre.code .f{color:#c4b5fd}
+pre.code .s{color:#86efac}
+pre.code .n{color:#fcd34d}
+pre.code .o{color:#f87171}
+
+/* summary */
+.summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px}
+.summary-item{border:1px solid var(--line);border-radius:14px;padding:14px;background:rgba(2,6,14,.32)}
+.summary-item b{display:block;color:#e6edf7;font-size:13px;margin-bottom:4px}
+.summary-item span{font-size:12.5px;color:var(--muted)}
+.kbd{font-family:var(--mono);font-size:11.5px;padding:2px 6px;border:1px solid var(--line2);border-radius:5px;background:rgba(2,6,14,.5);color:#b8c7dd}
+
+/* footer */
+footer{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--muted)}
+.footer-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:28px}
+footer h4{color:#cbd5e1;margin-bottom:8px}
+footer ul{margin:0;padding-left:18px}
+footer li{margin:4px 0;font-size:12.5px}
+.footer-note{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-top:16px}
+
+@media (max-width:1000px){
+  .grid-3,.layer-grid,.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .config-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .calc{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+  .wrap{padding:0 16px}
+  .hero{padding-top:42px}
+  .grid-2,.grid-3,.grid-4,.layer-grid,.summary-grid{grid-template-columns:1fr}
+  .config-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .section-head{gap:10px}
+  .section-num{font-size:36px;min-width:52px}
+  .calc-output{grid-template-columns:1fr}
+  .footer-grid{grid-template-columns:1fr}
+  .hero-meta span{flex-basis:100%}
+  .ff-row{flex-direction:column}
+  .ff-input{flex:auto}
+  .ff-arrow{transform:rotate(90deg);min-height:24px}
+  .ff-split{display:none}
+  .branch-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">DeepGEMM-Ascend / Operator Visualization / Part 1–4</div>
+    <h1><span class="mono">v41f_qkv_lora</span></h1>
+    <p class="subtitle">DeepSeek-V4.1-Flash 解码阶段融合算子：<strong>两级 LoRA 投影 + Q/KV RMSNorm + KV RoPE + MXFP8 量化 + SWA KV Cache 写入</strong></p>
+    <div class="badges">
+      <span class="badge">Ascend 950DT</span>
+      <span class="badge">32 AIC + 64 AIV</span>
+      <span class="badge">MXFP8 / UE8M0</span>
+      <span class="badge">BF16 output</span>
+      <span class="badge">528 B / KV slot</span>
+      <span class="badge">decode only</span>
+    </div>
+    <div class="hero-meta">
+      <div><span>算子实现</span><code>deep_gemm/include/deep_gemm/experimental/v41f_qkv_lora.hpp</code></div>
+      <div><span>Host / 参数校验</span><code>csrc/experimental/v41f_qkv_lora.hpp</code></div>
+      <div><span>模型接入</span><code>DeepInfer/deepinfer/model_executor/models/v4_modules/v41f_projections.py</code></div>
+    </div>
+  </div>
+</header>
+
+<nav class="topnav">
+  <div class="wrap">
+    <div class="nav-title">Contents</div>
+    <a href="#part1">01 算子功能、公式与输入输出</a>
+    <a href="#part2">02 Cube / Vector 分工与计算算法</a>
+    <a href="#part3">03 分块策略</a>
+    <a href="#part4">04 调度策略</a>
+    <span class="nav-progress">Part 1–4 / 7</span>
+  </div>
+</nav>
+
+<main>
+
+<!-- ============================================================ -->
+<!-- PART 1 -->
+<!-- ============================================================ -->
+<section id="part1" class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="section-num">01</div>
+      <div>
+        <h2>算子功能、计算公式与输入输出</h2>
+        <div class="s-sub">what it does / formulas / tensors / model mapping / call counts</div>
+      </div>
+    </div>
+
+    <p class="lead">
+      本算子把 decode 阶段 attention 输入路径上的两段矩阵乘、Q/KV 的 RMSNorm、KV 的 RoPE、MXFP8 量化以及 SWA KV cache 写入融合进<strong>一次 kernel 调用</strong>。
+      输入是已量化到 MXFP8 的 hidden states 与两份 FP8 权重，输出是 Q（部分层额外包含 indexer Q），并原地更新 paged SWA KV cache。
+    </p>
+
+    <div class="grid-3">
+      <div class="card">
+        <h4>一次调用完成什么</h4>
+        <p class="small" style="margin:0">
+          <code>x → (q_a, kv_swa) → q</code>。先由 <code>W<sub>a</sub></code> 把 hidden 投影到 1280 维 Q 低秩空间和 512 维 KV 低秩空间；
+          对 Q 做 RMSNorm + 量化，对 KV 做 RMSNorm + RoPE + 量化并写 cache；最后由 <code>W<sub>b</sub></code> 把 Q 低秩结果投影成 64 个 head 的 Q。
+        </p>
+      </div>
+      <div class="card">
+        <h4>融合边界</h4>
+        <p class="small" style="margin:0">
+          融合了 <span class="kbd">Down GEMM</span>、<span class="kbd">RMSNorm</span>、<span class="kbd">KV RoPE</span>、
+          <span class="kbd">MXFP8 quant</span>、<span class="kbd">cache store</span>、<span class="kbd">Up GEMM</span>。
+          Q 的 q_b_norm / Q RoPE 不在这里，留给下游 <code>fused_norm_rope_attn_rope_cast</code>。
+        </p>
+      </div>
+      <div class="card">
+        <h4>不包含的部分</h4>
+        <p class="small" style="margin:0">
+          压缩 KV（main KV）的 compressor、indexer 的 TopK / 打分、attention 本体、output projection 都不在本算子内。
+          KV 分支只负责 <code>Wkv.A</code> 产生的 512 维 SWA latent 及其 cache 写入。
+        </p>
+      </div>
+    </div>
+
+    <h3><span class="idx">1.1</span>计算公式</h3>
+    <div class="card formula-flow">
+      <div class="ff-row">
+        <div class="ff-input">
+          <span>输入</span>
+          <code>X [m, 5120]</code>
+          <code>W<sub>a</sub> [1792, 5120]</code>
+        </div>
+        <div class="ff-arrow">→</div>
+        <div class="ff-node">
+          <div class="eq-title"><span class="step">1</span>Down projection</div>
+          <div class="formula">
+            <span class="dim">QKV</span>[m, 1792] = <span class="dim">X</span>[m, 5120] × <span class="dim">W<sub>a</sub></span>[1792, 5120]<sup>T</sup><br>
+            <span class="dim">W<sub>a</sub></span> = [ <span class="dim">W<sub>q,A</sub></span>[1280, 5120] ; <span class="dim">W<sub>kv,A</sub></span>[512, 5120] ]<br>
+            <span class="note">MXFP8 GEMM；输出 BF16；前 1280 列为 Q latent，后 512 列为 KV latent。</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ff-split">
+        <svg class="split-svg" viewBox="0 0 1000 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <marker id="ffArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c8da5"/>
+            </marker>
+          </defs>
+          <text x="500" y="12" text-anchor="middle" class="split-caption">split: Q[0:1280] | KV[1280:1792]</text>
+          <path d="M 500 18 L 500 26" class="line"/>
+          <path d="M 500 26 L 250 26 L 250 48" class="line" marker-end="url(#ffArrow)"/>
+          <path d="M 500 26 L 750 26 L 750 48" class="line" marker-end="url(#ffArrow)"/>
+        </svg>
+      </div>
+
+      <div class="branch-grid">
+        <div class="branch-card">
+          <div class="eq-title"><span class="step">2</span>Q 分支</div>
+          <div class="formula">
+            <span class="dim">q</span> = QKV[:, 0 : 1280]<br>
+            rstd<sub>q</sub> = ( <span class="dim">1/1280</span> Σ<sub>j</sub> q<sub>j</sub><sup>2</sup> + ε )<sup>-1/2</sup><br>
+            <span class="dim">q̂</span> = bf16( <span class="dim">q</span> × rstd<sub>q</sub> × <span class="dim">w<sub>q</sub></span> × 2 )<br>
+            <span class="dim">q<sub>a</sub></span> = MXFP8(<span class="dim">q̂</span>) &nbsp;∈&nbsp; [m, 1280] + sf[m, 20]
+          </div>
+          <div class="branch-step">↓</div>
+          <div class="eq-title"><span class="step">3</span>Up projection</div>
+          <div class="formula">
+            <span class="dim">Q</span>[m, n] = <span class="dim">q<sub>a</sub></span>[m, 1280] × <span class="dim">W<sub>b</sub></span>[n, 1280]<sup>T</sup><br>
+            n = 32768  （64 heads × 512）<br>
+            n = 36864  （32768 + 32 indexer heads × 128）<br>
+            <span class="note">输出 BF16；n=36864 时后缀 4096 列为 indexer Q。</span>
+          </div>
+        </div>
+
+        <div class="branch-card">
+          <div class="eq-title"><span class="step">2</span>KV 分支</div>
+          <div class="formula">
+            <span class="dim">k</span> = QKV[:, 1280 : 1792]<br>
+            rstd<sub>k</sub> = ( <span class="dim">1/512</span> Σ<sub>j</sub> k<sub>j</sub><sup>2</sup> + ε )<sup>-1/2</sup><br>
+            <span class="dim">k̂</span> = bf16( <span class="dim">k</span> × rstd<sub>k</sub> × <span class="dim">w<sub>k</sub></span> )<br>
+            <span class="dim">k̂</span>[448 : 512] = RoPE( <span class="dim">k̂</span>[448 : 512] , position )
+          </div>
+          <div class="branch-step">↓</div>
+          <div class="formula">
+            cache[slot] = concat( MXFP8(<span class="dim">k̂</span>)<sub>fp8</sub> , sf<sub>8×int16</sub> )
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3><span class="idx">1.2</span>输入 / 输出 / 内部张量</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>角色</th>
+            <th>名称</th>
+            <th>形状</th>
+            <th>dtype / 布局</th>
+            <th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>x.data</code></td>
+            <td><code>[m, 5120]</code></td>
+            <td>fp8_e4m3，行主序</td>
+            <td>attention 输入 hidden states，已按 1×32 量化</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>x.sf</code></td>
+            <td><code>[m, 80]</code></td>
+            <td>int16；<code>stride(0)=1</code>，<code>stride(1)≥m</code></td>
+            <td>每 int16 打包两个 UE8M0 指数；80 = 5120 / 64</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>qkv_weight.data</code></td>
+            <td><code>[1792, 5120]</code></td>
+            <td>fp8_e4m3，行主序</td>
+            <td><code>W<sub>a</sub> = [Wq.A ; Wkv.A]</code></td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>qkv_weight.sf</code></td>
+            <td><code>[1792, 80]</code></td>
+            <td>int16；<code>stride(1)=1792</code></td>
+            <td>列主序 SF，与 MXFP8 GEMM 的 B 侧布局匹配</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>q_b_weight.data</code></td>
+            <td><code>[n, 1280]</code></td>
+            <td>fp8_e4m3，行主序</td>
+            <td><code>W<sub>b</sub> = [Wq.B ; (index q_B)]</code>；n=32768 / 36864</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>q_b_weight.sf</code></td>
+            <td><code>[n, 20]</code></td>
+            <td>int16；<code>stride(1)=n</code></td>
+            <td>20 = 1280 / 64</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>q_norm_weight</code></td>
+            <td><code>[1280]</code></td>
+            <td>bf16</td>
+            <td><code>Wq.norm</code>；kernel 内 Q 分支固定乘 2.0</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>kv_norm_weight</code></td>
+            <td><code>[512]</code></td>
+            <td>bf16</td>
+            <td><code>Wkv.norm</code>，out_scale=1.0</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>positions</code></td>
+            <td><code>[m]</code></td>
+            <td>int32</td>
+            <td>每个 token 的 RoPE 位置</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>cos_sin</code></td>
+            <td><code>[P, 64]</code></td>
+            <td>float32</td>
+            <td>前 32 个 float 为 cos，后 32 个为 sin；P 为 cache 长度</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>slots</code></td>
+            <td><code>[m]</code></td>
+            <td>int32</td>
+            <td>每个 token 的 cache slot；负数或 ≥ num_slots 视为无效</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>cache</code></td>
+            <td><code>[num_pages, block_size, 1, 528]</code></td>
+            <td>uint8；<code>stride(1)=528</code></td>
+            <td>原地更新；<code>stride(0)≥block_size×528</code>，支持页间 padding 与 offset 视图</td>
+          </tr>
+          <tr>
+            <td><span class="tag in">输入</span></td>
+            <td><code>eps</code></td>
+            <td>标量</td>
+            <td>float64（Python float）</td>
+            <td>模型配置 RMS norm ε = 1e-20；host 拆成 eps_hi / eps_lo 传入设备</td>
+          </tr>
+          <tr>
+            <td><span class="tag out">输出</span></td>
+            <td><code>q</code></td>
+            <td><code>[m, n]</code></td>
+            <td>bf16，行主序</td>
+            <td>调用方提供；n=32768 或 36864，<code>q</code> 指针要求 32B 对齐</td>
+          </tr>
+          <tr>
+            <td><span class="tag out">输出</span></td>
+            <td><code>cache</code></td>
+            <td>原 shape</td>
+            <td>uint8</td>
+            <td>仅对有效 slot 写入 528 B；无效 slot 保持原值</td>
+          </tr>
+          <tr>
+            <td><span class="tag int">内部</span></td>
+            <td><code>qkv</code></td>
+            <td><code>[m, 1792]</code></td>
+            <td>bf16，GM 中间缓冲</td>
+            <td>Phase 1 的 down GEMM 输出；Phase 2 两个 AIV subblock 的输入</td>
+          </tr>
+          <tr>
+            <td><span class="tag int">内部</span></td>
+            <td><code>qa</code></td>
+            <td><code>[m, 1280]</code></td>
+            <td>fp8_e4m3，K-block-major</td>
+            <td>Q 量化结果；不是调用方可见的 row-major 布局，按 32B block 分块交接</td>
+          </tr>
+          <tr>
+            <td><span class="tag int">内部</span></td>
+            <td><code>qa_sf</code></td>
+            <td><code>[m, 20]</code></td>
+            <td>int16</td>
+            <td>Q 的 scale；按 <code>4 + 16</code> 两段（前 256 通道 / 剩余 1024 通道）交接</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3><span class="idx">1.3</span>量化格式、SF 打包与 KV cache 布局</h3>
+    <div class="grid-4">
+      <div class="card">
+        <h4>MXFP8（1×32）</h4>
+        <p class="small" style="margin:0">
+          每 32 个元素一组：<code>m<sub>g</sub> = max|x|</code>，
+          <code>E<sub>g</sub> = ceil(log<sub>2</sub>(m<sub>g</sub>/448)) + 127</code>（带下界保护），
+          逆缩放 <code>2<sup>127−E<sub>g</sub></sup></code>，再量化到 E4M3（RN saturate）。
+        </p>
+      </div>
+      <div class="card">
+        <h4>SF 打包</h4>
+        <p class="small" style="margin:0">
+          相邻两个 32-element group 的 UE8M0 指数打包进一个 int16：
+          <code>sf<sub>p</sub> = E<sub>2p</sub> | (E<sub>2p+1</sub> ≪ 8)</code>。
+          K=5120 产生 80 个 int16/row；K=1280 产生 20 个；K=512 产生 8 个。
+        </p>
+      </div>
+      <div class="card">
+        <h4>KV cache slot</h4>
+        <p class="small" style="margin:0">
+          <code>528 B = 512 B fp8 data + 8 × int16 scale</code>（16 B）。
+          slot 地址：<code>page = slot / block_size</code>，
+          <code>off = slot % block_size</code>，
+          <code>addr = page×page_stride + off×528</code>。
+        </p>
+      </div>
+      <div class="card">
+        <h4>数值约定</h4>
+        <p class="small" style="margin:0">
+          RMS 的 rstd 使用 <strong>double-FP32（value + error）补偿</strong>与一次 Newton 迭代；
+          RMSNorm 结果先 round 到 BF16，再进入 RoPE / MXFP8；
+          Q 分支固定乘 <code>2.0</code>，KV 分支乘 <code>1.0</code>。
+        </p>
+      </div>
+    </div>
+
+    <h3><span class="idx">1.4</span>模型中哪些层会用到、各 shape 调几次</h3>
+    <p class="lead" style="font-size:14.5px;margin-bottom:16px">
+      模型：<code>deepseek-ai/DeepSeek-V4.1-Flash-1017</code>（<code>DeepseekV41ForCausalLM</code>）。
+      模型框架通过 <code>can_use_v41f_qkv_lora()</code> 只在 <strong>decode</strong> 路径调用本算子；prefill 阶段 <code>is_prompt=True</code> 直接走常规分解路径。
+    </p>
+
+    <div class="config-grid" style="margin-bottom:16px">
+      <div class="config-item"><span>hidden_size</span><b>5120</b></div>
+      <div class="config-item"><span>q_lora_rank</span><b>1280</b></div>
+      <div class="config-item"><span>head_dim</span><b>512</b></div>
+      <div class="config-item"><span>qk_rope_head_dim</span><b>64</b></div>
+      <div class="config-item"><span>num_attention_heads</span><b>64</b></div>
+      <div class="config-item"><span>o_lora_rank</span><b>1024</b></div>
+      <div class="config-item"><span>o_groups</span><b>8</b></div>
+      <div class="config-item"><span>index_n_heads / head_dim</span><b>32 / 128</b></div>
+      <div class="config-item"><span>index_topk</span><b>512</b></div>
+      <div class="config-item"><span>num_hidden_layers</span><b>40</b></div>
+      <div class="config-item"><span>num_nextn_predict_layers</span><b>3</b></div>
+      <div class="config-item"><span>dspark_block_size</span><b>5</b></div>
+      <div class="config-item"><span>n_prefill_layer</span><b>20</b></div>
+      <div class="config-item"><span>kv_source_layer_ids</span><b>[2,8,14,20]</b></div>
+      <div class="config-item"><span>index_source_layer_ids</span><b>[2,8,14,20,24,28,32,36]</b></div>
+      <div class="config-item"><span>rms_norm_eps</span><b>1e-20</b></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:16px">
+      <div class="card">
+        <h4>调用位置</h4>
+        <ul class="algo" style="margin-top:8px">
+          <li><b>主模型 decode</b>：<code>V4Attention.forward</code>，<code>attn.py:855</code>。使用合并后的 <code>q_a_kv_swa_proj</code>（5120→1792）和 <code>kv_swa_norm</code>；KV cache 是该层的 <code>swa_cache</code>。</li>
+          <li><b>DFlash / MTP draft</b>：<code>DFlashAttention.forward_drafts</code>，<code>attn.py:1067</code>。使用 <code>q_a_kv_proj</code>（5120→1792）和 <code>kv_norm</code>；写入 draft 的 paged KV cache。</li>
+          <li><b>触发条件</b>：<code>not is_prompt</code>、<code>use_v41f_qkv_lora</code>、32 AI cores、<code>swa_cache</code> 非空、token 数 &gt; 0。详见 <code>v41f_projections.py:53–86</code> 与 <code>108–122</code>。</li>
+          <li><b>Host 约束</b>：<code>0 &lt; m &lt; 65536</code>，<code>n ∈ {32768, 36864}</code>，cache 末维 <code>528</code>，<code>q</code> 指针 32B 对齐。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>为什么 V4.1-Flash 上主模型 40 层都能走融合</h4>
+        <p class="small" style="margin:0">
+          配置计算得到 <code>n_prefill_layer=20</code>（第一个 ratio=1 的层），因此 layer 20–39 是 YOCO consumer layer。
+          但 <code>yoco_swa_share_hidden</code> 在默认配置中为 <code>False</code>，
+          所以 <code>fuse_kv_swa = use_swa and not yoco_swa_share_hidden</code> 对主模型 40 层都成立：
+          Q 与 KV 的输入相同，可以合并成一次 5120→1792 投影。
+        </p>
+      </div>
+    </div>
+
+    <div class="layer-grid">
+      <div class="layer-card">
+        <div class="layer-head"><span>主模型 Attention</span><b>40 层</b></div>
+        <div class="small">layer 0–39，每层每个 decode step 1 次</div>
+        <div class="layers-row">
+          <span class="tag">32 层，n=32768</span>
+          <span class="tag int">8 层，n=36864</span>
+        </div>
+        <div class="small">n=36864 的 layer：<code>2, 8, 14, 20, 24, 28, 32, 36</code>（index source，额外拼 4096 维 indexer Q）。</div>
+      </div>
+      <div class="layer-card purple">
+        <div class="layer-head"><span>DFlash / MTP draft</span><b>3 层</b></div>
+        <div class="small">runtime layer 40–42，每个 decode step 1 次</div>
+        <div class="layers-row">
+          <span class="tag">3 层，n=32768</span>
+        </div>
+        <div class="small"><code>forward_drafts</code> 依次跑 3 个 draft block，每个 block 内调用一次；输入是 <code>R × dspark_block_size</code> 个 draft token。</div>
+      </div>
+      <div class="layer-card green">
+        <div class="layer-head"><span>Prefill</span><b>0 次</b></div>
+        <div class="small">所有 prefill token 都不走本算子</div>
+        <div class="layers-row">
+          <span class="tag no">is_prompt=True → 回退</span>
+        </div>
+        <div class="small">常规路径使用独立的 qkv GEMM、<code>fused_norm_rope_cast_store_kvcache</code>、q_b GEMM 等。因此 prefill 的 T（例如 benchmark 默认 chunk 32768）不计入本算子调用。</div>
+      </div>
+    </div>
+
+    <h3><span class="idx">1.5</span>decode shape 计算器</h3>
+    <div class="card">
+      <div class="calc">
+        <div>
+          <div class="calc-controls">
+            <label>decode 请求数 R
+              <input id="reqs" type="number" min="1" max="512" step="1" value="64">
+            </label>
+            <label>nextn（draft token 数）
+              <input id="nextn" type="number" min="0" max="5" step="1" value="5">
+            </label>
+          </div>
+          <p class="tiny" style="margin:12px 0 0">
+            默认 benchmark：<code>R=64</code>、<code>nextn=5</code>、<code>prefill_batch_size=32768</code>。
+            nextn=0 时关闭 MTP，不再调用 3 个 DFlash 层。
+          </p>
+        </div>
+        <div class="calc-output">
+          <div class="metric"><span>主模型 m</span><b id="mMain">384</b></div>
+          <div class="metric"><span>draft m</span><b id="mDraft">320</b></div>
+          <div class="metric"><span>主模型调用</span><b id="callsMain">40</b></div>
+          <div class="metric"><span>draft 调用</span><b id="callsDraft">3</b></div>
+          <div class="calc-detail" id="calcDetail">
+            32 × [384, 32768] @ n=32768 ； 8 × [384, 36864] ； 3 × [320, 32768]
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:16px">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>阶段</th>
+            <th>R</th>
+            <th>nextn</th>
+            <th>主模型 m</th>
+            <th>draft m</th>
+            <th>调用次数（按 [m, n]）</th>
+            <th>合计</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Prefill</td>
+            <td>任意</td>
+            <td>0–5</td>
+            <td>chunk 内 T</td>
+            <td>—</td>
+            <td><span class="tag no">本算子 0 次</span></td>
+            <td>0</td>
+          </tr>
+          <tr>
+            <td>Decode（无 MTP）</td>
+            <td>R</td>
+            <td>0</td>
+            <td>R</td>
+            <td>—</td>
+            <td>32 × [R, 32768] + 8 × [R, 36864]</td>
+            <td>40</td>
+          </tr>
+          <tr>
+            <td>Decode（默认 MTP）</td>
+            <td>64</td>
+            <td>5</td>
+            <td>384</td>
+            <td>320</td>
+            <td>32 × [384, 32768] + 8 × [384, 36864] + 3 × [320, 32768]</td>
+            <td>43</td>
+          </tr>
+          <tr>
+            <td>Decode（低延迟 batch=1）</td>
+            <td>1</td>
+            <td>5</td>
+            <td>6</td>
+            <td>5</td>
+            <td>32 × [6, 32768] + 8 × [6, 36864] + 3 × [5, 32768]</td>
+            <td>43</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="tiny" style="margin-top:10px">
+      m 的推导：主模型每个请求带 1 个 golden token + nextn 个 draft token，所以 <code>m_main = R × (1 + nextn)</code>；
+      DFlash draft 每个请求有 <code>nextn</code> 个位置（<code>dspark_block_size=5</code>），所以 <code>m_draft = R × nextn</code>。
+      第二个维度 n 只由“该层的 q_b_proj 是否合并了 indexer q_B”决定：8 个 index source 层为 36864，其余主模型层及 3 个 draft 层为 32768。
+    </p>
+
+    <div class="grid-2" style="margin-top:16px">
+      <div class="card">
+        <h4>单测覆盖的 (m, n)</h4>
+        <p class="small" style="margin:0 0 8px">
+          <code>tests/experimental/test_v41_flash.py</code> 中的 <code>QKV_SHAPES</code>：
+        </p>
+        <div class="layers-row" style="display:flex;flex-wrap:wrap;gap:6px">
+          <span class="tag">[1, 32768]</span>
+          <span class="tag">[96, 32768]</span>
+          <span class="tag">[128, 36864]</span>
+          <span class="tag">[160, 36864]</span>
+          <span class="tag">[192, 36864]</span>
+          <span class="tag">[256, 32768]</span>
+          <span class="tag">[256, 36864]</span>
+          <span class="tag">[513, 32768]</span>
+          <span class="tag">[513, 36864]</span>
+        </div>
+        <p class="tiny" style="margin:10px 0 0">
+          另外还覆盖了 x / weight / SF 的 offset 视图、非标准 SF stride、页间带 padding 的 cache、无效 slot 不写 cache、NPU Graph replay 等边界。
+        </p>
+      </div>
+      <div class="card">
+        <h4>为什么 shape 分布是 32 / 8 / 3</h4>
+        <ul class="algo" style="margin-top:8px">
+          <li><b>32 个主模型层</b>：q_b_proj 只合并 <code>Wq.B</code>（64×512 = 32768）。包括 layer 0/1 的纯 window 层，以及 30 个非 index source 的 compressed 层。</li>
+          <li><b>8 个主模型层</b>：<code>has_local_index = is_sparse and is_index_source</code>，在 <code>Wq.B</code> 后追加 <code>index_attn.q_B</code>（32×128 = 4096），得到 36864。</li>
+          <li><b>3 个 DFlash 层</b>：只有 <code>Wq.B</code> 的 32768 输出，没有 indexer Q 行。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout warn">
+      <div class="callout-title">⚠ 源码一致性：当前 DeepInfer clone 中，触发 guard 可能让这条 fast path 保持关闭</div>
+      <p class="small" style="margin:0 0 6px">
+        本页“40 主层 + 3 draft 层、43 次/step”描述的是 <strong>guard 通过时</strong>的调用图。请核对当前代码状态：
+      </p>
+      <ul>
+        <li><code>v41f_projections.py:82</code> 要求 <code>q_a_norm.out_scale == 2.0</code>。</li>
+        <li>但 <code>mla_attn.py:198–207</code> 构造 <code>Wq.norm</code> 时使用 <code>DropoutAddRMSNorm</code> 默认的 <code>out_scale=1.0</code>（源码注释为 “HF q_norm weights include the output scale”），<code>convert_rmsnorm</code> 会原样拷贝（<code>utils.py:105–112</code>）。</li>
+        <li>kernel 与单测则固定把 Q 分支乘 <strong>2.0</strong>（<code>test_v41_flash.py:158</code> 的 <code>out_scale=2.0</code>）。</li>
+      </ul>
+      <p class="small" style="margin:8px 0 0">
+        按上述代码，当前 clone 里 <code>use_v41f_qkv_lora</code> 会因 <code>q_a_norm.out_scale=1.0</code> 而不成立，decode 实际走常规分解路径（本算子 0 次/step）。
+        如果要在该 checkpoint 上启用本算子，需要先统一 q_norm 的缩放约定：要么把框架侧 <code>q_a_norm.out_scale</code> 设为 2.0，要么去掉 kernel 内固定的 2.0 并调整 guard / 单测。
+      </p>
+      <p class="tiny" style="margin:8px 0 0">
+        抽样检查 HF 检查点的 <code>layers.6.attn.q_norm.weight</code>（bf16）：均值约 0.99，未见明显的 2× 预缩放迹象；建议与权重转换链路一起确认。
+      </p>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- PART 2 -->
+<!-- ============================================================ -->
+<section id="part2" class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="section-num">02</div>
+      <div>
+        <h2>Cube / Vector 负责什么、计算流程与算法</h2>
+        <div class="s-sub">AIC / AIV responsibilities / dataflow / vector algorithms / overlap</div>
+      </div>
+    </div>
+
+    <p class="lead">
+      一个 kernel 内分成两个阶段：<strong>Phase 1</strong> 先做 down GEMM；等 <code>qkv</code> 写回就绪后，<strong>Phase 2</strong> 同时做 Q/KV 变换和 up GEMM。
+      <strong>AIC（Cube）</strong>只做两段 MXFP8 矩阵乘；<strong>AIV（Vector）</strong>做归一化、RoPE、量化、cache 写回，并承担两个 GEMM 的 B 侧权重布局打包（ND → NZ）。
+    </p>
+
+    <div class="core-diagram">
+      <div class="core-box">
+        <div class="core-name">AI Core × 32 &nbsp;/&nbsp; __mix__(1, 2)</div>
+        <div class="core-parts">
+          <div class="part cube"><b>1 AIC</b><small>cube / matrix</small></div>
+          <div class="part vec"><b>2 AIV</b><small>vector / subblock 0 / 1</small></div>
+        </div>
+        <div class="core-note">launch_replicated(kernel, num_blocks=32)；L1 512 KB/core；UB 256 KB/core</div>
+      </div>
+      <div class="core-facts">
+        <div><b>32</b><span>AIC</span></div>
+        <div><b>64</b><span>AIV</span></div>
+        <div><b>512 KB</b><span>L1 / core</span></div>
+        <div><b>256 KB</b><span>UB / core</span></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h4>AIC（Cube）负责</h4>
+        <ul class="algo" style="margin-top:8px">
+          <li><b>Phase 1：</b><code>X[m,5120] × W<sub>a</sub><sup>T</sup></code> → <code>qkv[m,1792]</code> BF16。</li>
+          <li><b>Phase 2：</b><code>q<sub>a</sub>[m,1280] × W<sub>b</sub><sup>T</sup></code> → <code>q[m,n]</code> BF16，n=32768/36864。</li>
+          <li><b>协调：</b>每块 L1 权重就绪后消费；所有 core 的 qkv 写回后发布 qkv ready；Q 的第一块/完整块通过事件与 AIV 交接。</li>
+          <li><b>不负责：</b>RMSNorm、RoPE、FP8 量化、cache 寻址与写回。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>AIV（Vector）负责</h4>
+        <ul class="algo" style="margin-top:8px">
+          <li><b>subblock 0：</b>Q 分支 RMSNorm → MXFP8 量化，分 256 通道 + 1024 通道两段写回并发布 QFirstReady / QReady。</li>
+          <li><b>subblock 1：</b>KV 分支 RMSNorm → RoPE（最后 64 通道）→ MXFP8 量化 → 按 slot 写 528 B cache；预取 positions/slots/cos_sin。</li>
+          <li><b>两个 subblock 合作：</b>把 Wa / Wb 的 ND 权重从 GM 读入 UB，重排成 NZ，再写入 L1；对 Wb 做 prestage / prefetch。</li>
+          <li><b>读取：</b>qkv 来自 GM；Q 的 norm weight / KV 的 norm weight 每次调用预加载到 UB。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3><span class="idx">2.1</span>分工矩阵</h3>
+    <div class="table-wrap">
+      <table class="data-table resp">
+        <thead>
+          <tr>
+            <th>任务</th>
+            <th>AIC</th>
+            <th>AIV0</th>
+            <th>AIV1</th>
+            <th>输出 / 说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Wa ND → NZ staging（分 N 两半）</td>
+            <td>—</td>
+            <td><span class="tag yes">✓</span></td>
+            <td><span class="tag yes">✓</span></td>
+            <td class="why">写 L1，给 down GEMM 的 B 操作数</td>
+          </tr>
+          <tr>
+            <td>Down GEMM（X × Wa<sup>T</sup>）</td>
+            <td><span class="tag yes">✓</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td class="why"><code>qkv[m,1792]</code> BF16</td>
+          </tr>
+          <tr>
+            <td>qkv 完成栅栏 + 发布</td>
+            <td><span class="tag yes">✓</span></td>
+            <td>等待</td>
+            <td>等待</td>
+            <td class="why"><code>kQKVReadyEvent</code> 等事件</td>
+          </tr>
+          <tr>
+            <td>Q RMSNorm + MXFP8</td>
+            <td>—</td>
+            <td><span class="tag yes">✓</span></td>
+            <td>—</td>
+            <td class="why"><code>qa</code>, <code>qa_sf</code>；两段交接</td>
+          </tr>
+          <tr>
+            <td>KV RMSNorm + RoPE + MXFP8</td>
+            <td>—</td>
+            <td>—</td>
+            <td><span class="tag yes">✓</span></td>
+            <td class="why">512 通道 + 8×int16 scale</td>
+          </tr>
+          <tr>
+            <td>KV cache 写入</td>
+            <td>—</td>
+            <td>—</td>
+            <td><span class="tag yes">✓</span></td>
+            <td class="why">每个有效 slot 528 B</td>
+          </tr>
+          <tr>
+            <td>Wb ND → NZ staging / prefetch</td>
+            <td>—</td>
+            <td><span class="tag yes">✓</span></td>
+            <td><span class="tag yes">✓</span></td>
+            <td class="why">写 L1，给 up GEMM 的 B 操作数</td>
+          </tr>
+          <tr>
+            <td>Up GEMM（qa × Wb<sup>T</sup>）</td>
+            <td><span class="tag yes">✓</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td class="why"><code>q[m,n]</code> BF16</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3><span class="idx">2.2</span>计算流程图</h3>
+    <div class="flow-wrap">
+      <svg class="flow-svg" viewBox="0 0 1240 1180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="v41f_qkv_lora 计算流程图（输入搬入位置、AIC/AIV 分工与代码行号）">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c8da5"/>
+          </marker>
+          <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#34d399"/>
+          </marker>
+        </defs>
+
+        <!-- legend -->
+        <rect x="26" y="14" width="14" height="14" rx="4" class="box-aic"/>
+        <text x="46" y="25" class="legend-text">AIC：Cube 矩阵乘</text>
+        <rect x="196" y="14" width="14" height="14" rx="4" class="box-aiv"/>
+        <text x="216" y="25" class="legend-text">AIV：Vector 变换 / staging</text>
+        <rect x="420" y="14" width="14" height="14" rx="4" class="box-io"/>
+        <text x="440" y="25" class="legend-text">GM 输入 / 输出 / 中间缓冲</text>
+        <text x="660" y="25" class="load-ref">搬入 = GM→L1/UB 的加载语句行号</text>
+        <text x="920" y="25" class="code-ref">hpp = experimental/v41f_qkv_lora.hpp</text>
+
+        <!-- ================= inputs ================= -->
+        <rect x="26" y="44" width="1188" height="96" rx="14" class="box-io"/>
+        <text x="44" y="68" class="io-title">输入（GM）</text>
+        <text x="44" y="90" class="io-sub">x[m,5120] fp8 + x_sf[m,80] int16；Wa[1792,5120] fp8 + sf；Wb[n,1280] fp8 + sf（n=32768/36864）</text>
+        <text x="44" y="108" class="io-sub">qw[1280] bf16；kw[512] bf16；positions[m] i32；cos_sin[P,64] f32；slots[m] i32；eps（拆为 eps_hi/eps_lo）</text>
+        <text x="44" y="126" class="io-sub">cache[num_pages, block_size, 1, 528] uint8（原地更新）；q[m,n] bf16（调用方提供的输出缓冲）</text>
+
+        <!-- input arrows -->
+        <path d="M 150 140 L 150 222" class="edge" marker-end="url(#arrow)"/>
+        <text x="158" y="180" class="edge-label">x + x_sf → ①</text>
+        <path d="M 330 140 L 330 166 L 16 166 L 16 540 L 40 540" class="edge" marker-end="url(#arrow)"/>
+        <text x="24" y="450" class="edge-label">Wa → ⓪</text>
+        <path d="M 620 140 L 620 430 L 436 430 L 436 760" class="edge"/>
+        <path d="M 436 760 L 430 760" class="edge" marker-end="url(#arrow)"/>
+        <path d="M 436 760 L 442 760" class="edge" marker-end="url(#arrow)"/>
+        <text x="612" y="180" text-anchor="end" class="edge-label">qw→②；kw/pos/cos_sin/slots→③；eps→②③</text>
+        <path d="M 1080 140 L 1080 630 L 1022 630 L 1022 656" class="edge" marker-end="url(#arrow)"/>
+        <text x="1088" y="300" class="edge-label">Wb data → ④</text>
+        <path d="M 1180 140 L 1180 906 L 832 906" class="edge" marker-end="url(#arrow)"/>
+        <text x="1188" y="520" class="edge-label" transform="rotate(90 1188 520)">Wb sf → ⑤</text>
+
+        <!-- ================= phase 1 ================= -->
+        <rect x="26" y="190" width="560" height="470" rx="16" fill="rgba(2,6,14,.30)" stroke="rgba(56,189,248,.18)"/>
+        <text x="44" y="214" class="phase-label">PHASE 1：DOWN PROJECTION</text>
+
+        <!-- AIC down GEMM -->
+        <rect x="46" y="228" width="520" height="164" rx="12" class="box-aic"/>
+        <rect x="480" y="238" width="72" height="20" rx="6" class="chip-aic"/>
+        <text x="516" y="252" text-anchor="middle" class="chip-text chip-t-aic">AIC</text>
+        <text x="62" y="254" class="node-title">① Down GEMM（MXFP8）</text>
+        <text x="62" y="276" class="node-sub">qkv[m,1792] = X[m,5120] × Waᵀ → BF16</text>
+        <text x="62" y="296" class="node-sub">K=5120，L0C FP32 累加，末 K-block 直写 GM</text>
+        <text x="62" y="318" class="load-ref">搬入 x → L1A：copy_gm_to_l1 hpp:636</text>
+        <text x="62" y="336" class="load-ref">搬入 x_sf/Wa_sf → L1：hpp:640–641（每 4 个 K-block 一批，AIC MTE2 直搬）</text>
+        <text x="62" y="358" class="code-ref">qkv_projection hpp:569–696；mad hpp:662–664</text>
+        <text x="62" y="376" class="code-ref">store copy_l0c_to_gm hpp:668–670；kernel 入口 hpp:980</text>
+
+        <!-- barrier -->
+        <path d="M 306 392 L 306 412" class="sync" marker-end="url(#arrow-green)"/>
+        <rect x="120" y="416" width="372" height="44" rx="10" fill="rgba(52,211,153,.07)" stroke="rgba(52,211,153,.4)"/>
+        <text x="136" y="434" class="node-sub" style="fill:#86efac">全核栅栏：所有 AIC 写完 qkv 后发布 kQKVReadyEvent</text>
+        <text x="136" y="452" class="code-ref">asc_sync_inter hpp:689–692；AIV 等待 hpp:902</text>
+
+        <!-- AIV stage Wa -->
+        <rect x="46" y="500" width="520" height="140" rx="12" class="box-aiv"/>
+        <rect x="440" y="510" width="112" height="20" rx="6" class="chip-aiv"/>
+        <text x="496" y="524" text-anchor="middle" class="chip-text chip-t-aiv">AIV0+AIV1</text>
+        <text x="62" y="526" class="node-title">⓪ 权重 staging Wa（与 ① 流水重叠）</text>
+        <text x="62" y="548" class="node-sub">GM ND → UB raw → vf_nd_to_nz → NZ → L1</text>
+        <text x="62" y="568" class="node-sub">两个 subblock 各搬 BLOCK_N 的一半；raw 双缓冲</text>
+        <text x="62" y="590" class="load-ref">搬入 Wa data → UB：hpp:417（仅 data；Wa_sf 不经此步，由 ① 直搬）</text>
+        <text x="62" y="612" class="code-ref">stage_qkv_weight hpp:389–454；vf_nd_to_nz hpp:373–385</text>
+        <path d="M 200 500 L 200 398" class="edge" marker-end="url(#arrow)"/>
+        <text x="208" y="480" class="edge-label">Wa NZ → L1（供 ① B 侧）</text>
+
+        <!-- qkv intermediate -->
+        <rect x="620" y="228" width="270" height="128" rx="12" class="box-io"/>
+        <text x="636" y="254" class="io-title">中间缓冲（GM）</text>
+        <text x="636" y="276" class="io-sub">qkv[m,1792] BF16</text>
+        <text x="636" y="296" class="io-sub">[:, 0:1280] → Q latent</text>
+        <text x="636" y="316" class="io-sub">[:, 1280:1792] → KV latent</text>
+        <text x="636" y="340" class="code-ref">torch::empty csrc:72</text>
+        <path d="M 566 292 L 614 292" class="edge" marker-end="url(#arrow)"/>
+
+        <!-- split to branches -->
+        <path d="M 700 356 L 700 668 L 236 668 L 236 700" class="edge" marker-end="url(#arrow)"/>
+        <text x="590" y="662" class="edge-label">Q[:, 0:1280]（② 内搬入 UB）</text>
+        <path d="M 810 356 L 810 668 L 636 668 L 636 700" class="edge" marker-end="url(#arrow)"/>
+        <text x="820" y="662" class="edge-label">KV[:, 1280:1792]（③ 内搬入 UB）</text>
+
+        <!-- ================= phase 2 ================= -->
+        <rect x="26" y="676" width="1188" height="270" rx="16" fill="rgba(2,6,14,.30)" stroke="rgba(167,139,250,.20)"/>
+        <text x="44" y="698" class="phase-label">PHASE 2：TRANSFORM + UP PROJECTION（AIV0 / AIV1 / AIC 并行）</text>
+
+        <!-- Q branch -->
+        <rect x="46" y="706" width="380" height="226" rx="12" class="box-aiv"/>
+        <rect x="352" y="716" width="60" height="20" rx="6" class="chip-aiv"/>
+        <text x="382" y="730" text-anchor="middle" class="chip-text chip-t-aiv">AIV0</text>
+        <text x="62" y="732" class="node-title">② Q 分支：RMSNorm(×2) + MXFP8</text>
+        <text x="62" y="754" class="node-sub">square_sum → rstd_from_sum → norm_quant_row</text>
+        <text x="62" y="774" class="node-sub">先 256 ch → QFirstReady；再 1024 ch → QReady</text>
+        <text x="62" y="794" class="node-sub">→ qa[m,1280] fp8 + qa_sf[m,20] int16（GM）</text>
+        <text x="62" y="816" class="load-ref">搬入 qw → UB：hpp:896（qkv ready 前预载）</text>
+        <text x="62" y="834" class="load-ref">搬入 qkv Q 段 → UB：hpp:915；eps 随 args hpp:975–977</text>
+        <text x="62" y="856" class="code-ref">vf_transform hpp:317–369；square_sum hpp:234–267</text>
+        <text x="62" y="874" class="code-ref">rstd hpp:271–313；norm_quant_row hpp:99–225</text>
+        <text x="62" y="892" class="code-ref">store_q_slice hpp:924–942；事件 hpp:940/962</text>
+        <text x="62" y="910" class="code-ref">qa/qa_sf 分配 csrc:73–74</text>
+
+        <!-- KV branch -->
+        <rect x="446" y="706" width="380" height="226" rx="12" class="box-aiv"/>
+        <rect x="752" y="716" width="60" height="20" rx="6" class="chip-aiv"/>
+        <text x="782" y="730" text-anchor="middle" class="chip-text chip-t-aiv">AIV1</text>
+        <text x="462" y="732" class="node-title">③ KV 分支：RMSNorm + RoPE + MXFP8</text>
+        <text x="462" y="754" class="node-sub">norm_quant_row&lt;512&gt;；rope 仅 [448:512]</text>
+        <text x="462" y="774" class="node-sub">→ 每有效 slot 写 528B = 512B fp8 + 16B sf</text>
+        <text x="462" y="796" class="load-ref">搬入 kw：hpp:896；pos/slots：hpp:881–882（qkv ready 前预载）</text>
+        <text x="462" y="814" class="load-ref">cos_sin：hpp:887；qkv KV 段：hpp:915；续载 hpp:911–912</text>
+        <text x="462" y="836" class="code-ref">vf_transform&lt;false&gt; hpp:944；rope hpp:57–95</text>
+        <text x="462" y="854" class="code-ref">load_rope hpp:879–890；cache 写 hpp:947–955</text>
+        <text x="462" y="872" class="code-ref">slot 寻址 hpp:948–953</text>
+
+        <!-- Wb staging -->
+        <rect x="846" y="706" width="352" height="226" rx="12" class="box-aiv"/>
+        <rect x="1074" y="716" width="112" height="20" rx="6" class="chip-aiv"/>
+        <text x="1130" y="730" text-anchor="middle" class="chip-text chip-t-aiv">AIV0+AIV1</text>
+        <text x="862" y="732" class="node-title">④ 权重 staging Wb（与 ②③ 重叠）</text>
+        <text x="862" y="754" class="node-sub">prestage 第 1 块 → L1（qkv ready 前）</text>
+        <text x="862" y="774" class="node-sub">prefetch 第 2 块 → UB；随后持续 stage</text>
+        <text x="862" y="794" class="node-sub">GM ND → UB → NZ → L1（供 ⑤ B 侧）</text>
+        <text x="862" y="816" class="load-ref">搬入 Wb data → UB：hpp:479 / 499 / 527</text>
+        <text x="862" y="838" class="code-ref">prestage_q_weight hpp:473–492</text>
+        <text x="862" y="856" class="code-ref">prefetch_q_weight hpp:496–502</text>
+        <text x="862" y="874" class="code-ref">stage_q_weight hpp:506–565</text>
+
+        <!-- handoff arrows into up GEMM -->
+        <path d="M 236 932 L 236 956 L 540 956 L 540 974" class="edge" marker-end="url(#arrow)"/>
+        <text x="250" y="950" class="edge-label">qa + qa_sf（两段交接）</text>
+        <path d="M 1120 932 L 1120 962 L 740 962 L 740 974" class="edge" marker-end="url(#arrow)"/>
+        <text x="880" y="956" class="edge-label">Wb NZ → L1</text>
+
+        <!-- up GEMM -->
+        <rect x="446" y="980" width="380" height="140" rx="12" class="box-aic"/>
+        <rect x="752" y="990" width="60" height="20" rx="6" class="chip-aic"/>
+        <text x="782" y="1004" text-anchor="middle" class="chip-text chip-t-aic">AIC</text>
+        <text x="462" y="1006" class="node-title">⑤ Up GEMM（MXFP8）</text>
+        <text x="462" y="1028" class="node-sub">q[m,n] = qa[m,1280] × Wbᵀ → BF16</text>
+        <text x="462" y="1050" class="load-ref">搬入 qa → L1A：hpp:789；qa_sf：hpp:796 / 802</text>
+        <text x="462" y="1068" class="load-ref">搬入 Wb_sf → L1：hpp:765（首块预载）/ 798</text>
+        <text x="462" y="1090" class="code-ref">q_projection hpp:700–970；mad hpp:843</text>
+        <text x="462" y="1108" class="code-ref">store copy_l0c_to_gm hpp:851</text>
+
+        <!-- outputs -->
+        <rect x="46" y="980" width="380" height="140" rx="12" class="box-io"/>
+        <text x="62" y="1006" class="io-title">输出（GM）：q[m,n] BF16</text>
+        <text x="62" y="1028" class="io-sub">n=32768：64 heads×512</text>
+        <text x="62" y="1048" class="io-sub">n=36864：+indexer Q 4096</text>
+        <text x="62" y="1072" class="code-ref">调用方分配 v41f_projections.py:137</text>
+        <path d="M 480 1120 L 480 1140 L 236 1140 L 236 1126" class="edge" marker-end="url(#arrow-green)"/>
+
+        <rect x="846" y="980" width="352" height="140" rx="12" class="box-io"/>
+        <text x="862" y="1006" class="io-title">输出（GM）：SWA KV cache 原地更新</text>
+        <text x="862" y="1028" class="io-sub">仅 0 ≤ slot &lt; num_slots 的行写入 528B</text>
+        <text x="862" y="1052" class="code-ref">copy_ub_to_gm hpp:952–953</text>
+        <text x="862" y="1074" class="io-sub">num_slots = pages×bs（csrc:55）；bs = cache.size(1)</text>
+        <text x="862" y="1094" class="io-sub">addr=(slot/bs)×stride0+(slot%bs)×528（hpp:950–951）</text>
+        <path d="M 636 932 L 636 946 L 1022 946 L 1022 974" class="edge" marker-end="url(#arrow-green)"/>
+
+        <text x="46" y="1166" class="node-tiny">符号：× 为乘法，；与： 为分隔（非乘法）。绿色「搬入」行标出每个输入在该步被加载进 L1/UB 的语句；eps 不单独搬运，随 kernel args 复制（get_replicated_args hpp:975–977）。</text>
+      </svg>
+    </div>
+    <p class="tiny" style="margin-top:10px">
+      每个计算步右上角标注负责核（AIC / AIV0 / AIV1），步骤内黄色文字为对应源码位置：<code>hpp:Lxx–yy</code> 指
+      <code>deep_gemm/include/deep_gemm/experimental/v41f_qkv_lora.hpp</code>，<code>csrc:</code> 指 host 侧
+      <code>csrc/experimental/v41f_qkv_lora.hpp</code>。绿色框为 GM 上的输入 / 输出 / 中间缓冲；绿色虚线为跨核同步：
+      Phase 1 所有 AIC 写完 qkv 后 AIV 才开始读；Q 的第一块 256 通道写回即发布 QFirstReady，让 AIC 提前启动 up GEMM 的 A 侧加载。后续第 5 节会展开事件级同步。
+    </p>
+
+    <h3><span class="idx">2.3</span>Cube 侧计算算法</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>GEMM</th>
+            <th>A（左矩阵）</th>
+            <th>B（权重）</th>
+            <th>C（输出）</th>
+            <th>K 方向</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Down</td>
+            <td><code>X [m, 5120]</code> MXFP8 + sf</td>
+            <td><code>Wa [1792, 5120]</code> MXFP8 + sf</td>
+            <td><code>qkv [m, 1792]</code> BF16</td>
+            <td><code>5120 = 20 × 256</code></td>
+          </tr>
+          <tr>
+            <td>Up</td>
+            <td><code>qa [m, 1280]</code> MXFP8 + sf</td>
+            <td><code>Wb [n, 1280]</code> MXFP8 + sf</td>
+            <td><code>q [m, n]</code> BF16</td>
+            <td><code>1280 = 5 × 256</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="algo" style="margin-top:16px">
+      <li><b>MXFP8 矩阵乘：</b>左右矩阵均为 E4M3 + 1×32 UE8M0 scale；AIC 读取 L1 中的 A/B tile 与 packed scale，在 L0C 做 FP32 累加，最后一个 K block 完成后直接写回 BF16。</li>
+      <li><b>无激活函数 / 无 bias：</b>两段 GEMM 都是纯矩阵乘；down GEMM 的输出直接作为 Q/KV 分支的 BF16 输入，up GEMM 的输出直接是最终 Q。</li>
+      <li><b>B 侧需要 NZ：</b>Ascend 的 L1 B 操作数要求 fractal NZ 布局，而 GM 中的 Wa / Wb 是 ND 行主序；因此 AIV 先做 <code>ND → UB → NZ → L1</code> 的重排，AIC 只消费已经就绪的 L1 tile。</li>
+      <li><b>Q 的第一块提前：</b>AIC 的 up GEMM 在 Q 第一段 256 通道量化结果写回后即可开始 A 侧加载，剩余 1024 通道的 Q 量化与 up GEMM 前段重叠；Wb 的第一块在 qkv ready 前 prestage，第二块在 qkv ready 后的第一段变换期间 prefetch 到 UB。</li>
+    </ul>
+
+    <h3><span class="idx">2.4</span>Vector 侧计算算法</h3>
+
+    <div class="grid-2">
+      <div class="card">
+        <h4>Q 分支：RMSNorm + MXFP8</h4>
+        <ul class="algo">
+          <li><b>载入：</b>按 strip 从 qkv 读 <code>[rows, 1280]</code> BF16；每个 core 预加载 <code>q_norm_weight</code>。</li>
+          <li><b>平方和：</b>BF16→FP32，使用 4 个 FP32 累加器、最终 reduce 成标量；<code>rstd = 1 / sqrt(mean(x²) + ε)</code>，用 double-FP32（value+error）补偿和一次 Newton 迭代。Q 分支额外乘 <code>2.0</code>。</li>
+          <li><b>归一化：</b>按 256 元素 chunk 处理：<code>bf16(fp32(x) × rstd × fp32(w))</code>。注意先 round 到 BF16 再量化。</li>
+          <li><b>MXFP8：</b>每 32 个元素求 absmax，按 UE8M0 公式求指数与逆缩放；两个相邻指数打包进一个 int16；E4M3 RN saturate 量化。</li>
+          <li><b>两段交接：</b><code>vf_transform&lt;true, 0, 256&gt;</code> 先量化前 256 通道并写 qa 第一片（4 个 int16/row），发布 <code>QFirstReady</code>；<code>vf_transform&lt;true, 256&gt;</code> 再处理剩余 1024 通道（16 个 int16/row），发布 <code>QReady</code>。</li>
+        </ul>
+        <div class="formula" style="margin-top:14px">
+          <span class="dim">rstd_q</span> = 1 / sqrt(mean(x²) + ε)<br>
+          <span class="dim">q̂</span> = bf16( x × rstd_q × w_q × 2 )<br>
+          <span class="dim">q_a</span> = MXFP8(<span class="dim">q̂</span>) &nbsp;<span class="note">// 40 groups/32 → 20 int16</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4>KV 分支：RMSNorm + RoPE + MXFP8 + cache</h4>
+        <ul class="algo">
+          <li><b>载入：</b>按 strip 从 qkv 读 <code>[rows, 512]</code> BF16；预加载 <code>kv_norm_weight</code>。</li>
+          <li><b>RMSNorm：</b>与 Q 分支相同的平方和 / rstd / BF16 round 流程，但 out_scale 为 1.0。</li>
+          <li><b>RoPE（仅最后 64 通道）：</b>对 <code>[448:512]</code> 的 32 对元素做 interleaved 旋转；<code>[0:448]</code> 保持不变。计算在 FP32 中进行，结果 round 回 BF16。</li>
+          <li><b>MXFP8：</b>512 个通道 = 16 个 32-element group → 8 个 int16 scale；输出 <code>[512 B fp8 | 16 B scale] = 528 B</code> 行。</li>
+          <li><b>Cache 写入：</b>逐行取 <code>slot = slots[row]</code>；若 <code>0 ≤ slot &lt; num_slots</code>，按 page / offset 写入；否则跳过。无效 slot 对应的 position 在载入 cos_sin 时按 0 处理。</li>
+        </ul>
+        <div class="formula" style="margin-top:14px">
+          <span class="dim">rstd_k</span> = 1 / sqrt(mean(x²) + ε)<br>
+          <span class="dim">k̂</span> = bf16( x × rstd_k × w_k )<br>
+          for i = 0..31:<br>
+          &nbsp;&nbsp;y<sub>2i</sub> = k̂<sub>2i</sub>×cos<sub>i</sub> − k̂<sub>2i+1</sub>×sin<sub>i</sub><br>
+          &nbsp;&nbsp;y<sub>2i+1</sub> = k̂<sub>2i+1</sub>×cos<sub>i</sub> + k̂<sub>2i</sub>×sin<sub>i</sub>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:16px">
+      <div class="card">
+        <h4>权重 staging：ND → NZ</h4>
+        <ul class="algo">
+          <li><b>为什么需要：</b>AIC 的矩阵乘 B 操作数在 L1 中以 NZ fractal 布局存放；Wa/Wb 在 GM 中是 ND（K 连续）布局。</li>
+          <li><b>怎么做：</b>两个 AIV subblock 各负责 <code>BLOCK_N</code> 的一半；从 GM 读 <code>[halfN, 256]</code> 到 UB raw，<code>vf_nd_to_nz</code> 把 32 B 行段转置到带 padding 的 NZ 列，再 <code>copy_ub2l1</code> 写 L1。</li>
+          <li><b>流水：</b>raw 双缓冲 + NZ ring + L1 stages；加载、转置、UB→L1 分开流水，AIC 按 L1 stage 消费。</li>
+          <li><b>Q 权重特殊处理：</b>qkv ready 前先 <code>prestage</code> 第一块 Wb 到 L1；qkv ready 后在 Q/KV 变换期间 <code>prefetch</code> 第二块到 UB，并继续 <code>stage_q_weight</code>，把权重布局转换隐藏在 Q/KV 计算之后。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>两阶段的交叠关系</h4>
+        <ul class="algo">
+          <li><b>Phase 1：</b>AIV 同步 staging Wa；AIC 做 down GEMM；结束后所有 AIC 做 inter-core 栅栏并发布 qkv ready。</li>
+          <li><b>Phase 2 起点：</b>AIV0 做 Q、AIV1 做 KV；AIC 预加载 Wb 第一块 scale，等待 Q 切片与 QReady 事件。</li>
+          <li><b>Q 早发布：</b>Q 前 256 通道写回后发布 QFirstReady；AIC 的 MTE2 可以提前搬第一块 A，QReady 之后的 FIX 等待不阻塞前面的 MTE2/MTE1/M 计算流水。</li>
+          <li><b>KV 写 cache：</b>AIV1 的 RoPE/量化/cache 写回与 AIC 的 up GEMM、AIV0 的 Q 量化并行。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout info" style="margin-top:16px">
+      <div class="callout-title">为什么 weight ND→NZ 用 vector，而不用 MTE2 随路转换</div>
+      <p class="small" style="margin:0 0 6px">
+        MTE2 随路 ND→NZ 确实存在，本算子的 <b>A（x）就用它</b>：<code>copy_gm_to_l1</code>(Major::K) → <code>asc_copy_gm2l1_nd2nz</code>（hpp:636；copy.hpp:124–128）。
+        但随路转换只挂在 <b>AIC 的 GM→L1（MTE2）</b>路径上。本算子故意把 weight staging  offload 到<b>两个 AIV subblock</b>：
+        让 AIC 的 MTE2 专心搬 A/SF、两个 subblock 各搬 half-N 翻倍带宽、并与 GEMM 重叠。
+      </p>
+      <p class="small" style="margin:0">
+        AIV 到 L1 只能走 <b>UB→MTE3</b>（<code>asc_copy_ub2l1</code>，hpp:440），MTE3 不做格式转换；AIV 的 MTE2 是 GM→UB 也不转 NZ。
+        因此 ND→NZ 必须在 UB 里用 <b>vector 转</b>（<code>vf_nd_to_nz</code>）。顺带 vector 转还能产出 <b>padded NZ</b>（pitch=(halfN+1)×32，+1 行避 L1 bank 冲突）
+        并把两个 half-N 写进同一 L1 tile 的对应偏移——这是单次随路 nd2nz（连续 unpadded NZ）不直接提供的布局。
+        若改用 AIC MTE2 随路：省掉 vector，但 weight 搬运会挤占 AIC MTE2（与 A/SF 争），并失去双 subblock 并行与 padded/half-N 布局控制。
+      </p>
+    </div>
+
+    <h3><span class="idx">2.5</span>数值细节与边界处理</h3>
+    <div class="grid-4">
+      <div class="card">
+        <h4>rstd 的精度</h4>
+        <p class="small" style="margin:0">
+          模型 <code>rms_norm_eps=1e-20</code>，直接 FP32 的 <code>sum/D + eps</code> 容易丢失低位。
+          kernel 把 <code>ε</code> 拆成 <code>eps_hi + eps_lo</code>，用 TwoSum 形式维护 value/error，再做一次 Newton 修正：
+          <code>rstd = y₀ + 0.5×y₀×(1 − (v+e)(y₀²+err))</code>。
+        </p>
+      </div>
+      <div class="card">
+        <h4>BF16 round 时机</h4>
+        <p class="small" style="margin:0">
+          RMSNorm 的结果先 <code>float→bf16 (RN sat)</code>，再做 RoPE / MXFP8。
+          KV 的 RoPE 也是读 BF16、FP32 计算、再 round 回 BF16，最后量化。
+          这决定了测试参考里 <code>qkv</code>、<code>k̂</code> 的舍入顺序。
+        </p>
+      </div>
+      <div class="card">
+        <h4>RoPE 的 cos/sin 布局</h4>
+        <p class="small" style="margin:0">
+          <code>cos_sin</code> 是 <code>[positions, 64]</code> float32：前 32 个是 cos，后 32 个是 sin。
+          tail 共 64 对元素，只有最后 32 对（通道 448–511）被旋转；前 32 对（通道 384–447）保持不变。
+        </p>
+      </div>
+      <div class="card">
+        <h4>Slot / position 边界</h4>
+        <p class="small" style="margin:0">
+          <code>slot &lt; 0</code> 或 <code>slot ≥ num_slots</code> 都不写 cache；
+          这些行的 position 在加载 cos_sin 时强制取 0，避免越界。
+          cache 的 page stride 允许带 padding，测试覆盖了非标准 stride 与 storage offset。
+        </p>
+      </div>
+    </div>
+
+    <h3><span class="idx">2.6</span>算法伪代码</h3>
+    <pre class="code"><span class="c"># 入口：32 AI cores，launch_replicated；每个 core = 1 AIC + 2 AIV</span>
+<span class="c"># m = decode token 数；n ∈ {32768, 36864}</span>
+
+<span class="c"># ============ Phase 1 ============</span>
+<span class="k">qkv</span> = mxfp8_gemm_nt(x, Wa)            <span class="c"># AIC: [m, 1792] bf16</span>
+<span class="c">#     Wa 由 AIV 通过 ND → UB → NZ → L1 staging</span>
+<span class="c">#     all AIC stores done → qkv_ready</span>
+
+<span class="c"># ============ Phase 2 ============</span>
+<span class="c"># AIV0: Q branch</span>
+<span class="k">rstd_q</span> = 1 / sqrt(mean(qkv[:, 0:1280] ** 2) + eps)   <span class="c"># double-FP32 compensated</span>
+<span class="k">q_hat</span>  = bf16(qkv[:, 0:1280] * rstd_q * wq * <span class="n">2.0</span>)
+<span class="k">qa</span>, <span class="k">qa_sf</span> = mxfp8(q_hat)                  <span class="c"># [m,1280] + [m,20] int16</span>
+<span class="c">#     first 256 ch → store + QFirstReady; remaining 1024 ch → QReady</span>
+
+<span class="c"># AIV1: KV branch</span>
+<span class="k">rstd_k</span> = 1 / sqrt(mean(qkv[:, 1280:1792] ** 2) + eps)
+<span class="k">k_hat</span>  = bf16(qkv[:, 1280:1792] * rstd_k * wk)
+<span class="k">k_hat</span>[448:512] = rope(k_hat[448:512], positions, cos_sin)
+<span class="k">kv_fp8</span>, <span class="k">kv_sf</span> = mxfp8(k_hat)             <span class="c"># 512 fp8 + 8 int16 = 528 B</span>
+<span class="k">if</span> 0 &lt;= slot &lt; num_slots:
+    cache[page, offset] = concat(kv_fp8, kv_sf)
+
+<span class="c"># AIC: up projection</span>
+<span class="k">q</span> = mxfp8_gemm_nt(qa, Wb)              <span class="c"># [m, n] bf16</span>
+<span class="c">#     Wb 在 qkv_ready 前已 prestage 第一块，后续 K block 由 AIV 持续 staging</span>
+</pre>
+
+    <h3><span class="idx">2.7</span>这一阶段最重要的 4 个点</h3>
+    <div class="summary-grid">
+      <div class="summary-item">
+        <b>Cube 只做 GEMM</b>
+        <span>两段 MXFP8 矩阵乘：down 5120→1792，up 1280→n。RMSNorm / RoPE / 量化 / cache 都在 Vector。</span>
+      </div>
+      <div class="summary-item">
+        <b>Vector 还要搬权重</b>
+        <span>Wa / Wb 的 ND→NZ 重排由两个 AIV subblock 合作完成；这决定了 vector 侧除了归一化外还有大量 MTE/UB 流水。</span>
+      </div>
+      <div class="summary-item">
+        <b>Q / KV 分给两个 subblock</b>
+        <span>AIV0 处理 Q 的 1280 通道，AIV1 处理 KV 的 512 通道 + RoPE + cache；两者与 AIC 的 up GEMM 并发。</span>
+      </div>
+      <div class="summary-item">
+        <b>两段式早发布</b>
+        <span>Q 前 256 通道先写回并发布 QFirstReady；Wb 第一块在 qkv ready 前 prestage，隐藏布局转换和 up GEMM 启动延迟。</span>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- ============================================================ -->
+<!-- PART 3 -->
+<!-- ============================================================ -->
+<section id="part3" class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="section-num">03</div>
+      <div>
+        <h2>分块策略</h2>
+        <div class="s-sub">tile hierarchy / stage counts / per-shape tiling tables</div>
+      </div>
+    </div>
+
+    <p class="lead">
+      分块是<strong>四层</strong>的：host 先定 <code>block_m</code>；GEMM 层定 <code>BLOCK_M/N/K</code>；cube 内部再切 <code>MAD_M/N/K</code> 子块；
+      vector 侧按 <strong>16 行 strip</strong> 处理激活、按 <strong>半个 BLOCK_N</strong> 搬权重。stage 数不是拍脑袋，而是由 L1 / L0 / UB 的容量公式推出来。
+    </p>
+
+    <h3><span class="idx">3.1</span>分块参数：BLOCK / MAD / vector 各是多少、由什么决定</h3>
+    <p class="small">记号：<code>bm</code>=host block_m=min(aligned(m,16),256)（csrc:58）；<code>single</code>=(m≤bm)；L1=512KB、L0A/L0B=64KB、L0C=256KB、UB=256KB；FRAC_MN=16、FRAC_K=32（fp8）、MX_SF_DIVISOR=64。</p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>参数</th><th>公式 / 取值</th><th>依赖的参数 / 容量约束</th><th>代码</th></tr></thead>
+        <tbody>
+          <tr><td colspan="4" style="background:rgba(56,189,248,.06)"><b>Down GEMM（qkv_projection，kTileM=bm）</b></td></tr>
+          <tr><td><code>BLOCK_M</code>（down 内部）</td><td>bm≤128 ? bm : aligned(bm/2, 16)；m=256→128</td><td>A 虽驻留 L1，但 down 把整块 BLOCK_M×BLOCK_K 从 L1 拷进 <b>L0A</b> 且双缓冲：BLOCK_M×256×2 ≤64KB → BLOCK_M≤128。L1=512KB 不瓶颈（BLOCK_M=256 时 L1 仍够、L0A 需 128KB 超）</td><td>hpp:577</td></tr>
+          <tr><td><code>BLOCK_N</code></td><td>bm≤128 ? 64 : 112</td><td>L0B：BLOCK_N×256×2 ≤64KB → BLOCK_N≤128；取 64/112</td><td>hpp:578</td></tr>
+          <tr><td><code>BLOCK_K</code></td><td>256</td><td>固定；SHAPE_K=5120 → 20 个 K-block</td><td>hpp:578–579</td></tr>
+          <tr><td><code>MAD_M / MAD_N / MAD_K</code></td><td>= BLOCK_M / BLOCK_N / 256（不切子块）</td><td>整 tile 已放得下 L0：L0A=BLOCK_M×256×2≤64KB、L0B=BLOCK_N×256×2≤64KB、L0C=BLOCK_M×BLOCK_N×4≤256KB；单累加器 ENABLE_KEEP 跨全 K、末 K 一次 store，故无需 MAD 子块（up 的 tile 超 L0 才切）</td><td>hpp:595–599,662–670</td></tr>
+          <tr><td colspan="4" style="background:rgba(56,189,248,.06)"><b>Up GEMM（q_projection，BLOCK_M=bm）</b></td></tr>
+          <tr><td><code>BLOCK_M</code>（up，不减半）</td><td>= bm（single 时=aligned(m,16)，否则 256）；m=256→256</td><td>static_assert(single or BLOCK_M==256)；与 down 的内部 BLOCK_M 不同</td><td>hpp:699,708</td></tr>
+          <tr><td><code>BLOCK_N</code></td><td>bm≤128 ? 512 : (n==32768或single ? 256 : 192)</td><td>L0B：MAD_N×128×2 ≤64KB → MAD_N≤256 → BLOCK_N≤512；192 为整除 36864</td><td>hpp:712</td></tr>
+          <tr><td><code>BLOCK_K</code></td><td>256</td><td>SHAPE_K=1280 → 5 个 K-block</td><td>hpp:715</td></tr>
+          <tr><td><code>MAD_K</code></td><td>BLOCK_K/2 = 128</td><td>一个 K-block 内拆 2 次 mad，与 L0 双缓冲重叠</td><td>hpp:715</td></tr>
+          <tr><td><code>MAD_M</code></td><td>BLOCK_N==192 ? BLOCK_M/2 : BLOCK_M</td><td>L0A：MAD_M×128×2 ≤64KB → MAD_M≤256。BLOCK_N=192 时再减半到 128 是为让 <b>L0C</b> kNumCDStages=ceil(256/128)×(192/192)=2（双缓冲重叠 store），因该处 BLOCK_N/MAD_N=1</td><td>hpp:716</td></tr>
+          <tr><td><code>MAD_N</code></td><td>BLOCK_N==192 ? BLOCK_N : BLOCK_N/2</td><td>L0B：MAD_N×128×2 ≤64KB → MAD_N≤256；故 512/256 减半、192 保持（192≤256）</td><td>hpp:717</td></tr>
+          <tr><td colspan="4" style="background:rgba(167,139,250,.06)"><b>Vector（TransformLayout / staging / 行 strip）</b></td></tr>
+          <tr><td>行 strip <code>kNumRows</code></td><td>16</td><td>UB 内 norm/quant 一批的行数上限</td><td>hpp:43</td></tr>
+          <tr><td>每 core 每轮行数 <code>nrpc</code></td><td>ceil(single? m : bm, /32)</td><td>32 core 条带化；≤kNumRows=16</td><td>hpp:893</td></tr>
+          <tr><td>latent 宽度</td><td>Q=1280、KV=512</td><td>kQLoraDim / kKVLatentDim</td><td>hpp:27,43</td></tr>
+          <tr><td>norm/quant chunk</td><td>2×kVectorLenB16 = 256 元素</td><td>向量寄存器 b16=128 元素（256B）；f32=64 元素</td><td>hpp:104,127</td></tr>
+          <tr><td>MX group / SF pair</td><td>32 / 64 元素</td><td>MX_SF_DIVISOR=64；Q 1280→20 int16、KV 512→8 int16</td><td>common:89</td></tr>
+          <tr><td>Q 交接切片</td><td>256 ch + 1024 ch</td><td>第一片=BLOCK_K=256，提前发 QFirstReady</td><td>hpp:937–942</td></tr>
+          <tr><td>权重半 N <code>kHalfN</code></td><td>BLOCK_N/2</td><td>两 subblock 各搬一半</td><td>hpp:392,460</td></tr>
+          <tr><td>raw tile（UB）</td><td>kHalfN × BLOCK_K</td><td>GM ND 读入单元</td><td>hpp:395,461</td></tr>
+          <tr><td>NZ tile（UB）</td><td>(BLOCK_K/FRAC_K=8) × ((kHalfN+1)×FRAC_K)</td><td>fractal NZ；+1 行 padding；字节=(kHalfN+1)×256</td><td>hpp:396,461</td></tr>
+          <tr><td>Q 输出 pitch</td><td>kNumRows+1 = 17 行；pitch_rows=num_rows|1</td><td>奇数 pitch 避 UB bank 冲突</td><td>hpp:49,352</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout info" style="margin-top:14px">
+      <div class="callout-title">down 与 up 的 BLOCK_M 不是同一个值</div>
+      <p class="small" style="margin:0">
+        kernel 把同一个模板实参 <code>BLOCK_M = block_m</code> 传给两个 GEMM（hpp:980,983），但
+        <code>qkv_projection</code> 在内部用 <code>constexpr BLOCK_M = kTileM≤128 ? kTileM : aligned(kTileM/2,16)</code> <strong>shadow</strong> 了它（hpp:577），
+        而 <code>q_projection</code> 直接使用模板值、不减半。所以 <strong>m=256 时：down BLOCK_M=aligned(256/2,16)=128，up BLOCK_M=256</strong>。
+        3.3 的两张表分别列的是各自 GEMM 的有效 BLOCK_M，不要混用。
+      </p>
+    </div>
+
+    <div class="callout info" style="margin-top:14px">
+      <div class="callout-title">为什么 L1 上的 tile 尺寸受 L0 容量限制</div>
+      <p class="small" style="margin:0">
+        L1（512KB）是 <b>staging / 复用</b>缓冲：A/B 按 K-block 或全 K 驻留于此；L0A/L0B（各 64KB）才是 <b>cube 真正读的操作数</b>缓冲，L0C（256KB）是累加器。
+        down 不切 MAD 子块，<code>copy_l1_to_l0a</code> 把<strong>整块 BLOCK_M×BLOCK_K</strong> 从 L1 搬进 L0A（hpp:653），且 L0A 双缓冲（2 stage），
+        故约束是 <code>BLOCK_M×256×2 ≤ 64KB → BLOCK_M≤128</code>，而不是 L1。若 BLOCK_M=256：L1 侧 ~380KB 仍放得下，但 L0A 需 256×256×2=128KB &gt; 64KB 溢出——所以减半发生在 L0A 这一级。
+        up 切了 MAD 子块，L0A/L0B 只放 MAD_M×MAD_K / MAD_N×MAD_K，故上限放宽到 MAD_M/MAD_N≤256；BLOCK_N=192 时 MAD_M 再减半则是为了 L0C 双缓冲（CD=2）。
+      </p>
+    </div>
+
+    <div class="callout info" style="margin-top:14px">
+      <div class="callout-title">为什么 down 整块、up 切 MAD：两个 GEMM 长宽比相反</div>
+      <p class="small" style="margin:0">
+        <b>down</b>：N=1792 小、K=5120 长 → 每 tile 的 M(≤128)、N(64/112) 小、K 长。小 M×N 整块就放得进 L0，长 K 用单累加器跨 20 个 K-block 归约、末 K 一次 store，故一次 mad 吃整 tile（"大块"）。
+        <b>up</b>：N=32768/36864 巨大、K=1280 短 → 并行靠把巨大 N 按 wave 分给 32 core，每 core 拿到的 M(≤256)×N(192/256/512) 大、K 短。大 M×N 超 L0，必须切 MAD_M×MAD_N 子块、K 降到 128，并用多份 L0C（CD=2）让短 K 算完的子块尽早 store、与下一子块 compute 重叠（"小块"）。
+        本质：tile 尺寸是按"填满 L0A/L0B 双缓冲 64KB、L0C 放得下"选的；down 的 M/N 小所以能整块+长 K，up 的 M/N 大所以只能子块+短 K。
+      </p>
+    </div>
+
+    <h3><span class="idx">3.2</span>stage 数如何由容量 / 参数算出</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>stage</th><th>公式</th><th>输入参数</th><th>算例</th><th>代码</th></tr></thead>
+        <tbody>
+          <tr><td>down L1 data</td><td>固定 4（调优常量，非容量公式）</td><td>① 整除 kNumKBlocks=20（static_assert）② 2 的幂便于环索引 ③ = 每个 SF chunk 覆盖的 K-block 数（kChunkSFK=4×4），与 2 个 SF stage 流水对齐 ④ 4 级前瞻隐藏 GM→L1 延迟；L1 占用≈255KB/512KB</td><td>4</td><td>hpp:581–583,638,676</td></tr>
+          <tr><td>down L1 SF</td><td>2（双缓冲）；chunk=kNumL1Stages×(BLOCK_K/64)</td><td>BLOCK_K=256→4 pair/block；chunk=4×4=16 pair</td><td>2</td><td>hpp:580,582</td></tr>
+          <tr><td>down L0A/L0B</td><td>2</td><td>L0A/L0B 是 cube 操作数双缓冲（各 64KB）：down 整块入 L0 → BLOCK_M×256×2、BLOCK_N×256×2 ≤64KB</td><td>2</td><td>hpp:580,599</td></tr>
+          <tr><td>down Wa raw</td><td>2</td><td>GM→UB 与 ND→NZ 重叠</td><td>2</td><td>hpp:392</td></tr>
+          <tr><td>down Wa NZ</td><td>min( UB / ((2×kHalfN+1)×BLOCK_K), 8 )</td><td>kHalfN=BLOCK_N/2；UB=256KB</td><td>BN64:262144/(65×256)=15→8；BN112:262144/(113×256)=9→8</td><td>hpp:393–394</td></tr>
+          <tr><td>up L1 B</td><td>min( (L1 − BLOCK_M×SHAPE_K − (BLOCK_M×SFA_st + BLOCK_N×2)×kShapeSFK×2) / (BLOCK_N×BLOCK_K), 4 )</td><td>L1=512KB、SHAPE_K=1280、kShapeSFK=20、SFA_st=single?1:2、BLOCK_N、BLOCK_K=256</td><td>bm128/BN512:(524288−163840−46080)/131072=2；bm256/BN192:(524288−327680−35840)/49152=3</td><td>hpp:723–724</td></tr>
+          <tr><td>up L1 SFA</td><td>single ? 1 : 2</td><td>单 M-block 只需一份全 K A-scale</td><td>1 或 2</td><td>hpp:719</td></tr>
+          <tr><td>up L1 SFB</td><td>2</td><td>B-scale 双缓冲（全 K）</td><td>2</td><td>hpp:718</td></tr>
+          <tr><td>up L0A/L0B</td><td>2</td><td>L0A/L0B 双缓冲：MAD_M×128×2、MAD_N×128×2 ≤64KB</td><td>2</td><td>hpp:718,745</td></tr>
+          <tr><td>up L0C</td><td>ceil(BLOCK_M/MAD_M) × (BLOCK_N/MAD_N)</td><td>L0C=256KB；CD 双缓冲重叠 store/compute；192 时靠 MAD_M 减半凑 CD=2</td><td>512:1×2=2；256:1×2=2；192:2×1=2</td><td>hpp:734,745</td></tr>
+          <tr><td>up Wb raw</td><td>2</td><td>prestage/prefetch 双 slot</td><td>2</td><td>hpp:460</td></tr>
+          <tr><td>up Wb NZ</td><td>(UB − kRaw.offset(2)) / ((kHalfN+1)×BLOCK_K)；kRaw.offset(2)=aligned(TransformEnd,256)+kHalfN×256</td><td>TransformEnd(Q)=70016→aligned 70144；kHalfN=BLOCK_N/2</td><td>BN512:(262144−135680)/65792=1；BN256:(262144−102912)/33024=4；BN192:(262144−94720)/24832=6</td><td>hpp:461–467</td></tr>
+          <tr><td>vector transform</td><td>无环（单缓冲 UB layout）</td><td>TransformLayout 一次容纳 16 行；Q 输出 17 行 pitch</td><td>—</td><td>hpp:42–53</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="tiny" style="margin-top:10px">
+      读法：up 的 A（qa）按<strong>全 K=1280 驻留 L1</strong>（BLOCK_M×1280 字节），SFA/SFB 也按全 K（kShapeSFK=20 个 int16/行）驻留，
+      剩下的 L1 才除以单个 B stage（BLOCK_N×256）得到 B 的 stage 数，再 cap 4。因此 BLOCK_M/BLOCK_N 越大、B stage 越少。
+      down 的 A/B 都按 K-block 流水（不驻留全 K），故 L1 data 固定 4 stage。
+      MAD 子块的减半（down BLOCK_M、up MAD_M/MAD_N）本质都是让 L0A/L0B 双缓冲不超 64KB。
+    </p>
+
+    <h3><span class="idx">3.3</span>常用 shape 的具体分块与 stage 数</h3>
+    <p class="small">down projection（X×Waᵀ，K=5120，20 个 K-block）：</p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>m</th><th>block_m / single</th><th>BLOCK_M</th><th>BLOCK_N</th><th>BLOCK_K</th><th>N-tiles</th><th>M-tiles</th><th>L1 data / SF</th><th>L0</th><th>Wa raw / NZ</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>16 / 是</td><td>16</td><td>64</td><td>256</td><td>28</td><td>1</td><td>4 / 2</td><td>2</td><td>2 / 8</td></tr>
+          <tr><td>96</td><td>96 / 是</td><td>96</td><td>64</td><td>256</td><td>28</td><td>1</td><td>4 / 2</td><td>2</td><td>2 / 8</td></tr>
+          <tr><td>128</td><td>128 / 是</td><td>128</td><td>64</td><td>256</td><td>28</td><td>1</td><td>4 / 2</td><td>2</td><td>2 / 8</td></tr>
+          <tr><td>160</td><td>160 / 是</td><td>80</td><td>112</td><td>256</td><td>16</td><td>1</td><td>4 / 2</td><td>2</td><td>2 / 8</td></tr>
+          <tr><td>192</td><td>192 / 是</td><td>96</td><td>112</td><td>256</td><td>16</td><td>1</td><td>4 / 2</td><td>2</td><td>2 / 8</td></tr>
+          <tr><td>256</td><td>256 / 是</td><td>128</td><td>112</td><td>256</td><td>16</td><td>1</td><td>4 / 2</td><td>2</td><td>2 / 8</td></tr>
+          <tr><td>384</td><td>256 / 否</td><td>128</td><td>112</td><td>256</td><td>16</td><td>3</td><td>4 / 2</td><td>2</td><td>2 / 8</td></tr>
+          <tr><td>513</td><td>256 / 否</td><td>128</td><td>112</td><td>256</td><td>16</td><td>5</td><td>4 / 2</td><td>2</td><td>2 / 8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small" style="margin-top:14px">up projection（qa×Wbᵀ，K=1280，5 个 K-block）：</p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>m</th><th>n</th><th>BLOCK_M</th><th>BLOCK_N</th><th>MAD_M×MAD_N×MAD_K</th><th>L1 B stages</th><th>SFA / SFB</th><th>L0 / L0C</th><th>Wb raw / NZ</th><th>N waves</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>32768</td><td>16</td><td>512</td><td>16×256×128</td><td>3</td><td>1 / 2</td><td>2 / 2</td><td>2 / 1</td><td>2</td></tr>
+          <tr><td>1</td><td>36864</td><td>16</td><td>512</td><td>16×256×128</td><td>3</td><td>1 / 2</td><td>2 / 2</td><td>2 / 1</td><td>3（尾 128）</td></tr>
+          <tr><td>96</td><td>32768</td><td>96</td><td>512</td><td>96×256×128</td><td>2</td><td>1 / 2</td><td>2 / 2</td><td>2 / 1</td><td>2</td></tr>
+          <tr><td>128</td><td>36864</td><td>128</td><td>512</td><td>128×256×128</td><td>2</td><td>1 / 2</td><td>2 / 2</td><td>2 / 1</td><td>3（尾 128）</td></tr>
+          <tr><td>160</td><td>32768</td><td>160</td><td>256</td><td>160×128×128</td><td>4</td><td>1 / 2</td><td>2 / 2</td><td>2 / 4</td><td>4</td></tr>
+          <tr><td>192</td><td>36864</td><td>192</td><td>256</td><td>192×128×128</td><td>3</td><td>1 / 2</td><td>2 / 2</td><td>2 / 4</td><td>5（尾 128）</td></tr>
+          <tr><td>256</td><td>32768</td><td>256</td><td>256</td><td>256×128×128</td><td>2</td><td>1 / 2</td><td>2 / 2</td><td>2 / 4</td><td>4</td></tr>
+          <tr><td>384</td><td>32768</td><td>256</td><td>256</td><td>256×128×128</td><td>2</td><td>2 / 2</td><td>2 / 2</td><td>2 / 4</td><td>4 ×2 M</td></tr>
+          <tr><td>384</td><td>36864</td><td>256</td><td>192</td><td>128×192×128</td><td>3</td><td>2 / 2</td><td>2 / 2</td><td>2 / 6</td><td>6 ×2 M</td></tr>
+          <tr><td>513</td><td>36864</td><td>256</td><td>192</td><td>128×192×128</td><td>3</td><td>2 / 2</td><td>2 / 2</td><td>2 / 6</td><td>6 ×3 M</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="tiny" style="margin-top:10px">
+      BLOCK_N 选择：down 为 <code>block_m≤128 ? 64 : 112</code>（hpp:578）；up 为 <code>block_m≤128 ? 512 : (n==32768 或 single ? 256 : 192)</code>（hpp:712）。
+      n=36864 且多 M-block 时用 192 是为了让 36864 被 32×192=6144 整除（6 个满 wave、无尾 wave）。
+      AIV 每 core 行 strip = <code>ceil(single? m : 256, /32)</code>：m=1→1、96→3、128→4、160→5、192→6、256/384/513→8（hpp:893）。
+    </p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- PART 4 -->
+<!-- ============================================================ -->
+<section id="part4" class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="section-num">04</div>
+      <div>
+        <h2>调度策略</h2>
+        <div class="s-sub">tile→core assignment / waves / phase timeline</div>
+      </div>
+    </div>
+
+    <p class="lead">
+      32 个 AI core 各自独立调度。<strong>down GEMM 用持久化 block 调度器</strong>（GROUP_M swizzle + N-snake）把 (m,n) tile 轮转分给 core；
+      <strong>up GEMM 用显式 wave 循环</strong>把 N 切成 32 列带、M 顺序推进；<strong>AIV 按行 strip 条带化</strong>，两个 subblock 分别做 Q / KV 并各搬半个 N 的权重。
+    </p>
+
+    <h3><span class="idx">4.1</span>down GEMM：持久化调度器 + swizzle</h3>
+    <div class="grid-2">
+      <div class="card">
+        <h4>tile → core</h4>
+        <div class="formula">
+          block_idx = (++iter) × 32 + core_id<br>
+          (m_block, n_block) = swizzle(block_idx)<br>
+          <span class="note">scheduler.hpp:198；Normal 分支 :243–246</span>
+        </div>
+        <p class="small" style="margin-top:10px">
+          每个 core 从自己的 <code>core_id</code> 起步、步长 32 领取全局 block，直到 <code>block_idx ≥ num_blocks</code>。
+          swizzle 为 <code>GROUP_M=4</code> + <code>xor_n</code> + <code>snake</code>（scheduler.hpp:91），让相邻 core 共享 A 行、B 列走蛇形以利于 L2。
+          当 <code>num_m_blocks &lt; 4</code>（decode 单 M-block 必然）退化为行主序：m=0、n=block_idx（scheduler.hpp:50–53）。
+        </p>
+      </div>
+      <div class="card">
+        <h4>单 / 多 M-block 的差异</h4>
+        <ul class="algo" style="margin-top:6px">
+          <li><b>single：</b>AIC 只取 1 个 tile（循环条件 <code>not kSingleMBlock and …</code>，hpp:621–622）；<code>core_id ≥ num_n_blocks</code> 的 core 无 tile（28 或 16 个 N-tile &lt; 32）。</li>
+          <li><b>multi：</b>grid = <code>ceil(m/128) × 16</code>，32 core 持久轮转；如 m=384 → 3×16=48 block，core 领 1–2 个。</li>
+          <li><b>AIV 权重 staging</b> 用同一个 scheduler 序列（hpp:403–405），保证搬的 N-tile 与 AIC 消费的一致；single 时 <code>num_tasks=get_next_block()</code> 的布尔值。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3><span class="idx">4.2</span>up GEMM：N 列带 wave + M 顺序</h3>
+    <div class="grid-2">
+      <div class="card">
+        <h4>wave 划分</h4>
+        <div class="formula">
+          for m_idx in 0..m step BLOCK_M:<br>
+          &nbsp;&nbsp;for n_base in 0..n step 32×BLOCK_N:  <span class="dim"># 一个 wave</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;n_idx = n_base + core_id × tile_n<br>
+          <span class="note">hpp:774–778；尾 wave tile_n=kTailN hpp:713,777</span>
+        </div>
+        <p class="small" style="margin-top:10px">
+          一个 wave = 宽 <code>32×BLOCK_N</code> 的 N 列带，均分给 32 core（每 core 一列 tile）；所有 core 在同一 wave 算同一个 m_idx。
+          M 方向由每个 core 自己顺序推进。n=36864 且 BLOCK_N=512/256 时最后一个 wave 收窄为 <code>kTailN=128</code>；BLOCK_N=192 时 6 个满 wave 无尾。
+        </p>
+      </div>
+      <div class="card">
+        <h4>一个 wave 的列带（BLOCK_N=256 为例）</h4>
+        <svg viewBox="0 0 520 120" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" aria-label="up GEMM 一个 wave 的 N 列带分给 32 core">
+          <defs><marker id="warr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#7c8da5"/></marker></defs>
+          <text x="8" y="18" fill="#9fb0c7" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace">wave w：N ∈ [w×8192, (w+1)×8192)，m = m_idx</text>
+          <g>
+            <rect x="8" y="34" width="120" height="40" rx="6" fill="#0c2238" stroke="#38bdf8" stroke-width="1.4"/><text x="68" y="58" text-anchor="middle" fill="#9fb0c7" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace">core0: 256</text>
+            <rect x="132" y="34" width="120" height="40" rx="6" fill="#0c2238" stroke="#38bdf8" stroke-width="1.4"/><text x="192" y="58" text-anchor="middle" fill="#9fb0c7" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace">core1: 256</text>
+            <text x="270" y="58" fill="#9fb0c7" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace">…</text>
+            <rect x="300" y="34" width="120" height="40" rx="6" fill="#0c2238" stroke="#38bdf8" stroke-width="1.4"/><text x="360" y="58" text-anchor="middle" fill="#9fb0c7" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace">core30: 256</text>
+            <rect x="424" y="34" width="88" height="40" rx="6" fill="#0c2238" stroke="#38bdf8" stroke-width="1.4"/><text x="468" y="58" text-anchor="middle" fill="#9fb0c7" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace">core31</text>
+          </g>
+          <path d="M 8 92 L 512 92" fill="none" stroke="#7c8da5" stroke-width="1.5" marker-end="url(#warr)"/>
+          <text x="8" y="110" fill="#7c8da5" font-size="11" font-family="ui-monospace,Menlo,Consolas,monospace">N 增大 →；下一 wave 换 N 列带，m 不变；M 由 core 自行 +BLOCK_M</text>
+        </svg>
+      </div>
+    </div>
+
+    <h3><span class="idx">4.3</span>AIV：行 strip 条带化 + subblock 分工</h3>
+    <div class="grid-2">
+      <div class="card">
+        <h4>行 strip（行块）→ core</h4>
+        <div class="formula">
+          nrpc = ceil(single? m : BLOCK_M, /32)<br>
+          first_row = core_id × nrpc<br>
+          for row_base = first_row; row_base &lt; m; row_base += 32×nrpc<br>
+          <span class="note">hpp:893–894, 909</span>
+        </div>
+        <p class="tiny" style="margin:8px 0 0">
+          <b>strip</b>（行块）= 一次循环处理的一段<b>连续 num_rows 行</b>：从 <code>row_base</code> 起、长度 <code>num_rows = min(nrpc, m-row_base)</code>；
+          它映射到 UB 里 <code>TransformLayout::kNumRows=16</code> 行的一批（nrpc≤16）。源码里没有 “strip” 这个变量名，对应的是 <code>row_base</code> / <code>num_rows</code>。
+        </p>
+        <p class="small" style="margin-top:10px">
+          行被切成 ≤16 行的 strip，按 core 条带化：core c 负责 <code>[c×nrpc, c×nrpc+nrpc)</code>、再 +32×nrpc 跳下一轮。
+          如 m=384（nrpc=8）：core c 做 rows c×8..c×8+8 与 c×8+256..+264（c&lt;16）。m=1 时只有 core0 有行，其余 core 跳过 transform 但仍做权重 staging 并发布 QFirstReady（hpp:903–907）。
+        </p>
+      </div>
+      <div class="card">
+        <h4>subblock 与权重半 N</h4>
+        <ul class="algo" style="margin-top:6px">
+          <li><b>subblock0 = Q、subblock1 = KV</b>（hpp:965–968），同一 core 内两个 AIV 并行做不同分支。</li>
+          <li><b>权重半 N：</b>staging 时 <code>n_idx = … + (2×core+subblock)×halfN</code>（hpp:526），两 subblock 各搬半个 N-tile，拼成 AIC 要的完整 B。</li>
+          <li><b>与 AIC 对齐：</b>down 的 N-tile 来自 scheduler；up 的 N-tile 来自 wave 的 core 列 slice，staging 序列与 AIC 消费序列一一对应（L1 stage 事件握手）。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3><span class="idx">4.4</span>每个 wave / phase 算哪些分块</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>阶段 / wave</th><th>AIC（cube）</th><th>AIV0</th><th>AIV1</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Phase 1（down）</td>
+            <td>scheduler 领 (m,n) tile，K=20 累加；single 仅 1 tile/core</td>
+            <td>staging Wa 的左半 N（与 AIC 同序列）</td>
+            <td>staging Wa 的右半 N</td>
+          </tr>
+          <tr>
+            <td>barrier</td>
+            <td>全核写完 qkv → kQKVReadyEvent</td>
+            <td>等待</td>
+            <td>等待</td>
+          </tr>
+          <tr>
+            <td>Phase 2：行 strip r</td>
+            <td>预载 Wb_sf；等 QFirstReady 后启动 up 的 A 侧</td>
+            <td>Q strip r：norm+quant，发 256ch / 1024ch 两片</td>
+            <td>KV strip r：norm+RoPE+quant+写 cache</td>
+          </tr>
+          <tr>
+            <td>Phase 2：up wave w（m 固定）</td>
+            <td>core 列 tile (m_idx, n_base+core×tile_n)，K=5</td>
+            <td>staging Wb 该列 tile 左半 + 继续 Q strip</td>
+            <td>staging Wb 该列 tile 右半 + 继续 KV strip</td>
+          </tr>
+          <tr>
+            <td>Phase 2：下一 M-block（multi）</td>
+            <td>m_idx += BLOCK_M，重跑 waves</td>
+            <td>下一轮行 strip（row_base += 32×nrpc）</td>
+            <td>下一轮行 strip</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="tiny" style="margin-top:10px">
+      交叠要点：Phase 1 的 Wa staging 与 down GEMM 流水重叠；Phase 2 的 Wb prestage 在 qkv ready 前完成、prefetch 与 Q/KV transform 重叠；
+      Q 的第一片 256ch 一旦写回即发 QFirstReady，让 up GEMM 的 A 侧加载与剩余 1024ch 量化重叠（hpp:938–942, 766–770）。
+    </p>
+    <h3><span class="idx">4.5</span>常用 shape 的具体调度</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>m</th><th>single</th><th>down grid（M×N tiles）→ blocks/core</th><th>up：M-blocks × N-waves</th><th>AIV：nrpc / strips per core</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>是</td><td>1×28=28 → core0–27 各 1，core28–31 空</td><td>1 × 2（n32768）/ 3（n36864）</td><td>1 / 仅 core0 有 1 strip</td></tr>
+          <tr><td>96</td><td>是</td><td>1×28=28 → core0–27 各 1</td><td>1 × 2 / 3</td><td>3 / 32 core 各 1 strip</td></tr>
+          <tr><td>128</td><td>是</td><td>1×28=28 → core0–27 各 1</td><td>1 × 2 / 3</td><td>4 / 32 core 各 1 strip</td></tr>
+          <tr><td>160</td><td>是</td><td>1×16=16 → core0–15 各 1，其余空</td><td>1 × 4 / 5</td><td>5 / 32 core 各 1 strip</td></tr>
+          <tr><td>192</td><td>是</td><td>1×16=16 → core0–15 各 1</td><td>1 × 4 / 5</td><td>6 / 32 core 各 1 strip</td></tr>
+          <tr><td>256</td><td>是</td><td>1×16=16 → core0–15 各 1</td><td>1 × 4 / 5</td><td>8 / 32 core 各 1 strip</td></tr>
+          <tr><td>384</td><td>否</td><td>3×16=48 → core0–15 各 2，core16–31 各 1</td><td>2 × 4（n32768）/ 6（n36864）</td><td>8 / core0–15 两 strip，其余 1</td></tr>
+          <tr><td>513</td><td>否</td><td>5×16=80 → core0–15 各 3，core16–31 各 2</td><td>3 × 4 / 6</td><td>8 / core0 三 strip，其余 2</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="tiny" style="margin-top:10px">
+      down 的 blocks/core 由持久化索引 <code>iter×32+core</code> 决定（总数除以 32 向上/向下分配）；single 且 N-tiles&lt;32 时高位 core 在 Phase 1 无 tile。
+      up 的 waves 见 3.3 表（n36864 且 BLOCK_N=512/256 含尾 wave 128）；M-blocks=ceil(m/256)。
+      AIV strips：core c 的行起点 c×nrpc，每 +32×nrpc 一轮，直到 ≥m。
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <h4>源码索引</h4>
+        <ul>
+          <li>算子实现：<code>DeepGEMM-Ascend/deep_gemm/include/deep_gemm/experimental/v41f_qkv_lora.hpp</code>（constants 27–28，rope 57–95，norm_quant_row 98–225，vf_transform 316–369，qkv_projection 568–696，q_projection 699–970，kernel 972–986）</li>
+          <li>Host 校验与启动：<code>DeepGEMM-Ascend/csrc/experimental/v41f_qkv_lora.hpp</code>（constants 19，block_m 58，launch 75）</li>
+          <li>单测参考：<code>DeepGEMM-Ascend/tests/experimental/test_v41_flash.py</code>（QKV_SHAPES 14，reference 147，Q out_scale 158）</li>
+          <li>模型接入：<code>DeepInfer/deepinfer/model_executor/models/v4_modules/v41f_projections.py</code>（init 53，guard 61–86，decode wrapper 125）</li>
+          <li>调用点：<code>attn.py</code>（主模型 decode 855，DFlash draft 1067）</li>
+        </ul>
+      </div>
+      <div>
+        <h4>本页范围</h4>
+        <p class="small" style="margin:0">
+          按 <code>operator-visualization/SKILL.md</code> 生成第 1–4 部分：
+          算子功能 / 公式 / 输入输出，Cube / Vector 分工、计算流程图与计算算法，分块策略与调度策略。
+          第 5–7 部分（同步、耗时估计、动画）待补充。
+        </p>
+        <p class="footer-note">v41f_qkv_lora / generated from source &amp; SKILL.md §§1–4</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var reqs = document.getElementById('reqs');
+  var nextn = document.getElementById('nextn');
+  var mMain = document.getElementById('mMain');
+  var mDraft = document.getElementById('mDraft');
+  var callsMain = document.getElementById('callsMain');
+  var callsDraft = document.getElementById('callsDraft');
+  var detail = document.getElementById('calcDetail');
+  if (!reqs || !nextn) return;
+
+  function update() {
+    var R = Math.max(1, Math.min(512, parseInt(reqs.value, 10) || 1));
+    var N = Math.max(0, Math.min(5, parseInt(nextn.value, 10) || 0));
+    var m = R * (1 + N);
+    var md = R * N;
+    var draftCalls = N > 0 ? 3 : 0;
+    mMain.textContent = String(m);
+    mDraft.textContent = String(md);
+    callsMain.textContent = '40';
+    callsDraft.textContent = String(draftCalls);
+    var parts = [
+      '32 × [' + m + ', 32768]',
+      '8 × [' + m + ', 36864]'
+    ];
+    if (draftCalls > 0) {
+      parts.push('3 × [' + md + ', 32768]');
+    }
+    detail.innerHTML = parts.join(' ； ') +
+      ' &nbsp;|&nbsp; 43 次/step'.replace('43', String(40 + draftCalls));
+  }
+
+  reqs.addEventListener('input', update);
+  nextn.addEventListener('input', update);
+  update();
+})();
+</script>
+</body>
+</html>
